@@ -693,16 +693,25 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).type = "IF"
                 containers(cindex).line = i
 
-                Dim thenIndex As Integer
+                Dim As Integer thenIndex, thenFound
                 For thenIndex = 2 To UBound(parts)
-                    If UCase$(parts(thenIndex)) = "THEN" Then Exit For
+                    If UCase$(parts(thenIndex)) = "THEN" Then thenFound = True: Exit For
                 Next thenIndex
+                If Not thenFound Then AddError i, "IF statement missing THEN"
 
                 js = "if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
                 indent = 1
 
             ElseIf first = "ELSEIF" Then
-                js = "} else if (" + ConvertExpression(Join(parts(), 2, UBound(parts) - 1, " "), i) + ") {"
+                Dim As Integer thenIndex, thenFound
+                For thenIndex = 2 To UBound(parts)
+                    If UCase$(parts(thenIndex)) = "THEN" Then thenFound = True: Exit For
+                Next thenIndex
+
+                If Not thenFound Then AddError i, "ELSEIF statement missing THEN"
+
+                'js = "} else if (" + ConvertExpression(Join(parts(), 2, UBound(parts) - 1, " "), i) + ") {"
+                js = "} else if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
                 tempIndent = -1
 
             ElseIf first = "ELSE" Then
