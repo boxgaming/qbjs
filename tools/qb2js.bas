@@ -470,6 +470,26 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
     AddJSLine firstLine, "/* implicit variables: */ "
     implicitVarLine = UBound(jsLines)
 
+    ' Scan the lines looking for an instance of GOTO or GOSUB
+    Dim gotoMode As Integer
+    ReDim m(0) As String
+    For i = firstLine To lastLine
+        If jsMode Then
+            If String.Search(lines(i).text, "^\s*(\$\b(?i:end|else|elseif))") Then jsMode = False
+            Continue
+        ElseIf String.Search(lines(i).text, "^\s*(\$\b(?i:if|elseif))\s+(?i:javascript)") Then
+            jsMode = True
+            Continue
+        End If
+        m = String.Match(lines(i).text, Chr$(34) + "(?:[^" + Chr(34) + "\\]|\\.)*" + Chr$(34) + "|(\b(?i:goto|gosub)[ \t])", 1)
+        If UBound(m) Then
+            gotoMode = True
+            AddWarning i, "GOTO MODE! : " + lines(i).text
+            Exit For
+        End If
+    Next i
+
+    jsMode = False
     For i = firstLine To lastLine
         indent = 0
         tempIndent = 0
