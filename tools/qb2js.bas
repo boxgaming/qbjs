@@ -447,7 +447,7 @@ Sub PrintJS
     Next i
 End Sub
 
-Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As String)
+Sub ConvertLines (firstLine As Integer, lastLine As Integer, ByVal functionName As String)
     Dim typeMode As Integer: typeMode = False
     Dim jsMode As Integer: jsMode = False
     Dim ignoreMode As Integer: ignoreMode = False
@@ -1042,7 +1042,7 @@ Function GetParenDepth (text As String)
      GetParenDepth = paren
 End Function
 
-Function IsIntegerVar (text As String)
+Function IsIntegerVar (ByVal text As String)
     Dim typeName As String
     typeName = GetVarType(text)
     If typeName = "_BIT" Or typeName = "_UNSIGNED _BIT" Or _
@@ -1272,7 +1272,7 @@ Sub RegisterExport (exportName As String, exportedItem As String)
     exportLines(esize) = exportName + ": " + exportedItem + ","
 End Sub
 
-Function ConvertSub$ (m As Method, args As String, lineNumber As Integer)
+Function ConvertSub$ (m As Method, ByVal args As String, lineNumber As Integer)
     ' This actually converts the parameters passed to the sub
     Dim js As String
 
@@ -1384,7 +1384,7 @@ Function ConvertSub$ (m As Method, args As String, lineNumber As Integer)
         js = CallMethod(m) + "(" + ConvertFullScreen(args) + ");"
 
     Else
-        js = CallMethod(m) + "(" + ConvertMethodParams(args, lineNumber) + ");"
+        js = CallMethod(m) + "(" + ConvertCallParams(m, args, lineNumber) + ");"
     End If
 
     ConvertSub = js
@@ -1500,7 +1500,7 @@ Function ConvertLine$ (args As String, lineNumber As Integer)
     ConvertLine = coord + ", " + lcolor + ", " + mode + ", " + style
 End Function
 
-Function ConvertPutImage$ (args As String, lineNumber As Integer)
+Function ConvertPutImage$ (ByVal args As String, lineNumber As Integer)
     Dim argc As Integer
     ReDim parts(0) As String
     Dim As String startCoord, sourceImage, destImage, destCoord, doSmooth
@@ -1529,7 +1529,7 @@ Function ConvertPutImage$ (args As String, lineNumber As Integer)
     ConvertPutImage = startCoord + ", " + sourceImage + ", " + destImage + ", " + destCoord + ", " + doSmooth
 End Function
 
-Function ConvertWindow$ (args As String, lineNumber As Integer)
+Function ConvertWindow$ (ByVal args As String, lineNumber As Integer)
     Dim As String invertFlag
     Dim firstParam As String
     Dim theRest As String
@@ -1601,7 +1601,7 @@ Function ConvertCls$ (args As String, lineNumber As Integer)
     ConvertCls$ = method + ", " + bgcolor
 End Function
 
-Function ConvertSubMid$ (m As Method, args As String, lineNumber As Integer)
+Function ConvertSubMid$ (m As Method, ByVal args As String, lineNumber As Integer)
     Dim js As String
     Dim midArgs(0) As String
 
@@ -2050,7 +2050,7 @@ Function ConvertFileInput$ (m As Method, args As String, lineNumber As Integer)
 End Function
 
 
-Function GetVarType$ (vname As String)
+Function GetVarType$ (ByVal vname As String)
     Dim vartype As String
     vartype = "UNKNOWN"
 
@@ -2346,7 +2346,7 @@ Function DeclareVar$ (parts() As String, lineNumber As Integer)
     End If
 End Function
 
-Function RegisterVar$ (bvar As Variable, js As String, isGlobal As Integer, isStatic As Integer, bPreserve As String, arraySize As String, lineNumber As Integer)
+Function RegisterVar$ (bvar As Variable, ByVal js As String, isGlobal As Integer, isStatic As Integer, bPreserve As String, arraySize As String, lineNumber As Integer)
     Dim findVar As Variable
     Dim varExists As Integer
 
@@ -2406,7 +2406,7 @@ Function RegisterVar$ (bvar As Variable, js As String, isGlobal As Integer, isSt
     RegisterVar = js
 End Function
 
-Sub RegisterImplicitVar (varname As String, dataType As String, arraySize As String, lineNumber As Integer)
+Sub RegisterImplicitVar (ByVal varname As String, dataType As String, arraySize As String, lineNumber As Integer)
     Dim ivar As Variable
     ivar.name = RemoveSuffix(varname)
     ivar.type = dataType
@@ -2663,7 +2663,7 @@ Function ConvertExpression$ (ex As String, lineNumber As Integer)
                         js = js + fneg + "QB.arrayValue(" + bvar.jsname + ", [" + ConvertExpression(ex2, lineNumber) + "]).value"
                     End If
                 ElseIf FindMethod(word, m, "FUNCTION", True) Then
-                    js = js + fneg + "(" + CallMethod(m) + "(" + ConvertMethodParams(ex2, lineNumber) + "))"
+                    js = js + fneg + "(" + CallMethod(m) + "(" + ConvertCallParams(m, ex2, lineNumber) + "))"
                 Else
                     varname = String.Trim(word)
                     If varname <> "" Then
@@ -2714,7 +2714,7 @@ Function ConvertExpression$ (ex As String, lineNumber As Integer)
     ConvertExpression = js
 End Function
 
-Function ConvertIntDiv$ (s As String)
+Function ConvertIntDiv$ (ByVal s As String)
     Dim As Integer idx, sidx, eidx, smode, qmode, pcount, ci
     Dim As String c ', part
     idx = InStr(s, "\")
@@ -2805,6 +2805,103 @@ Function ConvertMethodParams$ (args As String, lineNumber As Integer)
     ConvertMethodParams = js
 End Function
 
+' Converts the arguments of a call to a program method.  For each parameter the
+' method may assign to (see FindByRefParams), an argument that is a variable,
+' array element or UDT member of the same type gets a setter, passed in a trailing
+' array, so the method can write the value back (QB64 by-reference semantics).
+' Expressions, parenthesized arguments and arguments of another type are passed
+' by value, as in QB64.
+Function ConvertCallParams$ (m As Method, args As String, lineNumber As Integer)
+    If InStr(m.args, ":byref") = 0 Then
+        ConvertCallParams = ConvertMethodParams(args, lineNumber)
+        Exit Function
+    End If
+
+    Dim As String js, refs, argjs, setter
+    Dim As Integer argc, mc, i, hasRef
+    ReDim params(0) As String
+    ReDim margs(0) As String
+    ReDim ap(0) As String
+    argc = ListSplit(args, params())
+    mc = Split(m.args, ",", margs())
+    For i = 1 To argc
+        If i > 1 Then js = js + ","
+        If i > 1 And i <= mc Then refs = refs + ","
+        If String.Trim(params(i)) = "" Then
+            js = js + " undefined"
+        Else
+            argjs = ConvertExpression(params(i), lineNumber)
+            js = js + " " + argjs
+            If i <= mc Then
+                If Split(margs(i), ":", ap()) > 3 Then
+                    If ap(4) = "byref" Then
+                        setter = ByRefSetter(params(i), argjs, ap(2))
+                        If setter <> "" Then
+                            refs = refs + setter
+                            hasRef = True
+                        End If
+                    End If
+                End If
+            End If
+        End If
+    Next i
+
+    If hasRef Then
+        ' pad any omitted arguments so the setters array lands in the $ref parameter
+        For i = argc + 1 To mc
+            If i > 1 Then js = js + ","
+            js = js + " undefined"
+        Next i
+        If mc > 0 Then js = js + ","
+        js = js + " [" + refs + "]"
+    End If
+    ConvertCallParams = js
+End Function
+
+' Returns a setter function (JS) for an argument passed by reference, or "" when
+' the argument must be passed by value.
+Function ByRefSetter$ (arg As String, argjs As String, paramType As String)
+    ByRefSetter = ""
+    Dim As String a, c, vtype, pure
+    Dim As Integer i, depth
+    Dim bvar As Variable
+    a = String.Trim(arg)
+
+    ' Only a plain reference qualifies: name, name(indexes), and .member parts
+    c = Left$(a, 1)
+    If c = "" Then Exit Function
+    If InStr("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_", c) = 0 Then Exit Function
+    For i = 1 To Len(a)
+        c = Mid$(a, i, 1)
+        If c = "(" Then
+            depth = depth + 1
+        ElseIf c = ")" Then
+            depth = depth - 1
+        ElseIf depth = 0 Then
+            If InStr("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$%&!#~`", c) = 0 Then Exit Function
+        End If
+    Next i
+
+    ' The setter evaluates the reference again when the method returns, so
+    ' array indexes must not contain calls (which may have side effects)
+    pure = String.Replace(argjs, "QB.arrayValue(", "")
+    If InStr(pure, "(") > 0 Or InStr(pure, "await") > 0 Then Exit Function
+
+    vtype = ""
+    If InStr(a, "(") = 0 AndAlso FindVariable(a, bvar, False) Then
+        If bvar.isConst Then Exit Function
+        vtype = bvar.type
+    ElseIf InStr(a, "(") > 0 Or InStr(a, ".") > 0 Then
+        vtype = GetVarType(a)
+    End If
+    If vtype = "" Or vtype = "UNKNOWN" Then Exit Function
+
+    ' A different type is passed as a temporary copy, as in QB64
+    If NormalizeType(UCase$(vtype)) <> NormalizeType(UCase$(paramType)) Then Exit Function
+
+    ByRefSetter = "function($v){" + String.Trim(argjs) + "=$v;}"
+End Function
+
 Function CallMethod$ (m As Method)
     Dim js As String
     If m.sync Then js = "await "
@@ -2812,7 +2909,7 @@ Function CallMethod$ (m As Method)
     CallMethod = js
 End Function
 
-Function FindVariable (varname As String, bvar As Variable, isArray As Integer)
+Function FindVariable (ByVal varname As String, bvar As Variable, isArray As Integer)
     Dim found As Integer: found = False
     Dim i As Integer
     Dim fvarname As String
@@ -2849,7 +2946,7 @@ Function FindVariable (varname As String, bvar As Variable, isArray As Integer)
     FindVariable = found
 End Function
 
-Function FindMethod (mname As String, m As Method, t As String, includeBuiltIn As Integer)
+Function FindMethod (ByVal mname As String, m As Method, t As String, includeBuiltIn As Integer)
     Dim umname As String: umname = String.Trim(UCase$(RemoveSuffix(mname)))
     Dim found As Integer: found = 0
     Dim i As Integer
@@ -2930,6 +3027,8 @@ Sub ConvertMethods ()
             ReDim As Variable localVars(0)
             Dim intConv As String
             intConv = ""
+            Dim refWrite As String
+            refWrite = ""
 
             ' All program methods are defined as async as we do not know whether
             ' a synchronous wait will occur downstream
@@ -2959,6 +3058,11 @@ Sub ConvertMethods ()
                     methodDec = methodDec + bvar.jsname + "/*" + parts(2) + "*/"
                     If a < c Then methodDec = methodDec + ","
 
+                    ' by-reference parameter: on exit, pass the final value to the caller's setter
+                    If v > 3 AndAlso parts(4) = "byref" Then
+                        refWrite = refWrite + "if ($ref[" + String.Trim(Str$(a - 1)) + "]) { $ref[" + String.Trim(Str$(a - 1)) + "](" + bvar.jsname + "); } "
+                    End If
+
                     ' convert integer parameters from floating point (or string)
                     If Not bvar.isArray Then
                         Dim typeName As String
@@ -2983,10 +3087,12 @@ Sub ConvertMethods ()
                     End If
                 Next a
             End If
+            If refWrite <> "" Then methodDec = methodDec + ", $ref"
             methodDec = methodDec + ") {"
 
             AddJSLine methods(i).line, methodDec
             AddJSLine methods(i).line, "if (QB.halted()) { return; }; " + intConv
+            If refWrite <> "" Then AddJSLine methods(i).line, "try {"
             If methods(i).type = "FUNCTION" Then
                 AddJSLine methods(i).line, "var " + RemoveSuffix(methods(i).name) + " = null;"
                 Dim fvar As Variable
@@ -3001,6 +3107,7 @@ Sub ConvertMethods ()
             If methods(i).type = "FUNCTION" Then
                 AddJSLine lastLine, "return " + RemoveSuffix(methods(i).name) + ";"
             End If
+            If refWrite <> "" Then AddJSLine lastLine, "} finally { if ($ref) { " + refWrite + "} }"
             AddJSLine lastLine, "}"
         End If
     Next i
@@ -3089,7 +3196,7 @@ Sub RegisterImports (sourceText As String, parentModule As Object)
     Next i
 End Sub
 
-Function NormalizeImportPath (sourceUrl, parentModule)
+Function NormalizeImportPath (ByVal sourceUrl, parentModule)
     If Left$(sourceUrl, 1) = "." Then
         Dim ppath As String
         If parentModule <> undefined Then 
@@ -3177,7 +3284,7 @@ Sub ReadLinesFromText (sourceText As String)
     Next i
 End Sub
 
-Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
+Function ReadLine (lineIndex As Integer, ByVal fline As String, ByVal rawJS As Integer)
     ' Step 0: If this is an IncludeOnce directive, add it to the map and continue
     If String.Trim(UCase$(fline)) = "$INCLUDEONCE" Then
         If activeModule <> undefined Then includeOnceMap(activeModule.path) = 1
@@ -3345,7 +3452,7 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
     If quoteDepth <> 0 Then AddError UBound(lines), "Unterminated string constant"
 End Function
 
-Sub AddSubLines (lineIndex As Integer, fline As String)
+Sub AddSubLines (lineIndex As Integer, ByVal fline As String)
     Dim quoteDepth As Integer
     quoteDepth = 0
     Dim i As Integer
@@ -3424,7 +3531,12 @@ Sub FindMethods
                     Dim apcount As Integer
                     Dim argname As String
                     Dim isArray As String: isArray = "false"
+                    Dim passMode As String: passMode = ""
                     apcount = Split(arga(a), " ", aparts())
+                    If apcount > 1 AndAlso (UCase$(aparts(1)) = "BYVAL" Or UCase$(aparts(1)) = "BYREF") Then
+                        If UCase$(aparts(1)) = "BYVAL" Then passMode = "byval"
+                        apcount = Split(Join(aparts(), 2, -1, " "), " ", aparts())
+                    End If
                     argname = aparts(1)
                     If String.EndsWith(argname, "()") Then
                         isArray = "true"
@@ -3443,6 +3555,9 @@ Sub FindMethods
                     Else
                         args = args + argname + ":" + DataTypeFromName(aparts(1)) + ":" + isArray
                     End If
+                    ' 4th field: pass mode ("byval", or "byref" once FindByRefParams has
+                    ' determined that the method assigns to the parameter)
+                    If passMode <> "" Then args = args + ":" + passMode
                     If a <> m.argc Then
                         args = args + ","
                     End If
@@ -3460,7 +3575,223 @@ Sub FindMethods
             End If
         End If
     Next i
+
+    FindByRefParams
 End Sub
+
+' QB64 passes arguments by reference: when a method assigns to a parameter, a
+' variable passed as that argument changes too.  Rather than paying for this on
+' every call, find the scalar (numeric or string) parameters that each method may
+' assign to and mark them "byref" (4th field of the method's args).  Calls to those
+' methods pass a setter for each such argument, which the method calls on exit.
+' Arrays and UDTs are already passed by reference as JS objects.
+'
+' A parameter counts as assigned when the method body:
+'   - assigns to it (p = ..., Let p = ..., For p = ...)
+'   - uses it in a statement that writes to its arguments (Input, Line Input,
+'     Read, Swap, Get, Mid$, LSet, RSet, Field)
+'   - uses it in a call to another method that has a by-reference parameter
+'     (repeated until nothing changes, to follow chains of calls)
+Sub FindByRefParams
+    Dim As Integer i, j, k, a, pc, tc, changed, rawJS, isCall, isWriter, isTarget
+    Dim As String first, tok, prevTok, newArgs
+    Dim mref As Method
+    ReDim As String args(0)
+    ReDim As String ap(0)
+    ReDim As String toks(0)
+    ReDim As String pnames(0)
+    ReDim As Integer pmod(0)
+
+    changed = True
+    While changed
+        changed = False
+        For i = 1 To UBound(methods)
+            If methods(i).line > 0 And methods(i).lastLine > methods(i).line And methods(i).argc > 0 Then
+                pc = Split(methods(i).args, ",", args())
+                ReDim As String pnames(pc)
+                ReDim As Integer pmod(pc)
+                Dim candidates As Integer: candidates = 0
+                For a = 1 To pc
+                    pnames(a) = ""
+                    If Split(args(a), ":", ap()) = 3 Then
+                        If ap(3) <> "true" And IsScalarType(ap(2)) Then
+                            pnames(a) = UCase$(RemoveSuffix(ap(1)))
+                            candidates = candidates + 1
+                        End If
+                    End If
+                Next a
+
+                If candidates > 0 Then
+                    rawJS = False
+                    For j = methods(i).line + 1 To methods(i).lastLine - 1
+                        tc = ScanTokens(lines(j).text, toks())
+                        If tc > 0 Then
+                            first = UCase$(toks(1))
+                            If first = "$IF" And tc > 1 Then
+                                If UCase$(toks(2)) = "JAVASCRIPT" Then rawJS = True
+                            ElseIf Left$(first, 4) = "$END" Then
+                                rawJS = False
+                            End If
+                        End If
+                        If tc > 0 And Not rawJS Then
+                            isWriter = False
+                            If tc > 1 AndAlso toks(2) = "=" Then
+                                ' assignment, e.g. to a function named Get
+                            ElseIf first = "INPUT" Or first = "READ" Or first = "SWAP" Or first = "GET" Or _
+                               first = "MID$" Or first = "LSET" Or first = "RSET" Or first = "FIELD" Then
+                                isWriter = True
+                            ElseIf first = "LINE" And tc > 1 Then
+                                If UCase$(toks(2)) = "INPUT" Then isWriter = True
+                            End If
+
+                            ' Mark tokens passed as bare arguments to a by-reference parameter of
+                            ' another method
+                            ReDim As Integer refToks(tc)
+                            For k = 1 To tc
+                                If k = 1 Or (k = 2 And first = "CALL") Then
+                                    If FindMethod(toks(k), mref, "SUB", False) Then
+                                        If InStr(mref.args, ":byref") > 0 Then
+                                            If k < tc AndAlso k = 2 AndAlso toks(k + 1) = "(" Then
+                                                MarkByRefArgs toks(), tc, k + 2, True, mref.args, refToks()
+                                            Else
+                                                MarkByRefArgs toks(), tc, k + 1, False, mref.args, refToks()
+                                            End If
+                                        End If
+                                    End If
+                                End If
+                                If k < tc AndAlso toks(k + 1) = "(" Then
+                                    If FindMethod(toks(k), mref, "FUNCTION", False) Then
+                                        If InStr(mref.args, ":byref") > 0 Then
+                                            MarkByRefArgs toks(), tc, k + 2, True, mref.args, refToks()
+                                        End If
+                                    End If
+                                End If
+                            Next k
+
+                            For k = 1 To tc
+                                tok = UCase$(RemoveSuffix(toks(k)))
+                                prevTok = ""
+                                If k > 1 Then prevTok = UCase$(toks(k - 1))
+                                isTarget = False
+                                If k < tc AndAlso toks(k + 1) = "=" Then
+                                    If k = 1 Or prevTok = "LET" Or prevTok = "FOR" Then isTarget = True
+                                    ' Skip the QBJS optional argument idiom: If p = undefined Then p = ...
+                                    ' (an omitted argument has no caller variable to write back to)
+                                    If k = 1 AndAlso IsUndefinedCheck(lines(j - 1).text, tok) Then isTarget = False
+                                End If
+                                If isTarget Or isWriter Or refToks(k) Then
+                                    For a = 1 To pc
+                                        If pmod(a) = 0 And pnames(a) <> "" And pnames(a) = tok Then pmod(a) = 1
+                                    Next a
+                                End If
+                            Next k
+                        End If
+                    Next j
+
+                    newArgs = ""
+                    For a = 1 To pc
+                        If a > 1 Then newArgs = newArgs + ","
+                        newArgs = newArgs + args(a)
+                        If pmod(a) Then newArgs = newArgs + ":byref"
+                    Next a
+                    If newArgs <> methods(i).args Then
+                        methods(i).args = newArgs
+                        changed = True
+                    End If
+                End If
+            End If
+        Next i
+    Wend
+End Sub
+
+' Walks the argument list of a call that starts at token startTok (just after the
+' opening paren when parenForm is true) and sets refToks() for each argument that is
+' a single bare name passed to a parameter marked "byref" in margs.
+Sub MarkByRefArgs (toks() As String, tc As Integer, startTok As Integer, parenForm As Integer, margs As String, refToks() As Integer)
+    ReDim As String params(0)
+    Dim As Integer pc, t, argIndex, argStart, depth, argEnd
+    pc = Split(margs, ",", params())
+    argIndex = 1
+    argStart = startTok
+    t = startTok
+    While t <= tc + 1
+        argEnd = False
+        If t > tc Then
+            argEnd = True
+        ElseIf toks(t) = "(" Then
+            depth = depth + 1
+        ElseIf toks(t) = ")" Then
+            If depth = 0 Then
+                If parenForm Then argEnd = True
+            Else
+                depth = depth - 1
+            End If
+        ElseIf toks(t) = "," And depth = 0 Then
+            argEnd = True
+        End If
+
+        If argEnd Then
+            If t - argStart = 1 And argIndex <= pc Then
+                If InStr(params(argIndex), ":byref") > 0 Then refToks(argStart) = True
+            End If
+            If t > tc OrElse toks(t) = ")" Then Exit While
+            argIndex = argIndex + 1
+            argStart = t + 1
+        End If
+        t = t + 1
+    Wend
+End Sub
+
+' Returns true if the statement is "If <name> = undefined Then"
+Function IsUndefinedCheck (text As String, uname As String)
+    ReDim As String t(0)
+    IsUndefinedCheck = False
+    If ScanTokens(text, t()) = 5 Then
+        If UCase$(t(1)) = "IF" And UCase$(RemoveSuffix(t(2))) = uname And t(3) = "=" And _
+           UCase$(t(4)) = "UNDEFINED" And UCase$(t(5)) = "THEN" Then IsUndefinedCheck = True
+    End If
+End Function
+
+Function IsScalarType (typeName As String)
+    Dim t As String
+    t = NormalizeType(UCase$(typeName))
+    IsScalarType = (t = "STRING" Or t = "SINGLE" Or t = "DOUBLE" Or t = "_FLOAT" Or _
+                    t = "INTEGER" Or t = "_UNSIGNED INTEGER" Or t = "LONG" Or t = "_UNSIGNED LONG" Or _
+                    t = "_INTEGER64" Or t = "_UNSIGNED _INTEGER64" Or t = "_BYTE" Or t = "_UNSIGNED _BYTE" Or _
+                    t = "_BIT" Or t = "_UNSIGNED _BIT" Or t = "_OFFSET" Or t = "_UNSIGNED _OFFSET")
+End Function
+
+' Splits a statement into identifier/number tokens and single-character symbols,
+' dropping string literals and whitespace.  Unlike SLSplit, parentheses are
+' separate tokens, so "f(a)" gives "f", "(", "a", ")".
+Function ScanTokens (text As String, toks() As String)
+    ReDim As String toks(0)
+    Dim As Integer i, count, inString
+    Dim As String c, word
+    For i = 1 To Len(text) + 1
+        c = Mid$(text, i, 1)
+        If inString Then
+            If c = Chr$(34) Then inString = False
+        ElseIf c <> "" And (InStr("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$%&!#~`", c) > 0) Then
+            word = word + c
+        Else
+            If word <> "" Then
+                count = count + 1
+                ReDim _Preserve As String toks(count)
+                toks(count) = word
+                word = ""
+            End If
+            If c = Chr$(34) Then
+                inString = True
+            ElseIf c <> "" And c <> " " And c <> Chr$(9) Then
+                count = count + 1
+                ReDim _Preserve As String toks(count)
+                toks(count) = c
+            End If
+        End If
+    Next i
+    ScanTokens = count
+End Function
 
 ' TODO: look at refactoring this - do we really need 3 different variations of a split function?
 Function Split (sourceString As String, delimiter As String, results() As String)
@@ -3953,7 +4284,7 @@ Sub AddLibConst (vname As String)
     AddVariable v, activeModule.exportConsts
 End Sub
 
-Sub AddGXMethod (mtype As String, mname As String, sync As Integer)
+Sub AddGXMethod (mtype As String, ByVal mname As String, sync As Integer)
     Dim mcount: mcount = UBound(methods) + 1
     ReDim _Preserve As Method methods(mcount)
     Dim m As Method
@@ -4213,7 +4544,7 @@ Function MainEnd
     End If
 End Function
 
-Function RemoveSuffix$ (vname As String)
+Function RemoveSuffix$ (ByVal vname As String)
     Dim i As Integer
     Dim done As Integer
     Dim c As String
@@ -4278,7 +4609,7 @@ Function DataTypeFromName$ (vname As String)
     DataTypeFromName = dt
 End Function
 
-Function Join$ (parts() As String, startIndex As Integer, endIndex As Integer, delimiter As String)
+Function Join$ (parts() As String, startIndex As Integer, ByVal endIndex As Integer, delimiter As String)
     If endIndex = -1 Then endIndex = UBound(parts)
     Dim s As String
     Dim i As Integer

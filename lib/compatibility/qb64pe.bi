@@ -335,7 +335,7 @@ Function _IIF (expression, truePart, falsePart)
 End Function
 
 ' _INPUTBOX$ - displays a prompt in a dialog box	
-Function _InputBox$ (stitle As String, message As String, defaultValue As String)
+Function _InputBox$ (stitle As String, ByVal message As String, defaultValue As String)
     message = __String.Replace(message, Chr$(10), "<br>")
 
     Dim passwordMode
@@ -427,7 +427,7 @@ Sub _MessageBox (stitle As String, message As String, iconType As String)
 End Sub
 
 ' _MESSAGEBOX (function) - displays a message dialog box, which presents a message and returns the button ID clicked by the user.	
-Function _MessageBox (stitle As String, message As String, dialogType As String, iconType As String, defaultButton As Integer)
+Function _MessageBox (stitle As String, ByVal message As String, ByVal dialogType As String, iconType As String, defaultButton As Integer)
     If stitle = undefined Then stitle = "&nbsp;"
     If message = undefined Then message = "&nbsp;"
     message = __String.Replace(message, Chr$(10), "<br>")

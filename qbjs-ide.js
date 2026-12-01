@@ -393,7 +393,7 @@ var IDE = new function() {
             if (result != "") {
                 result += ", ";
             }
-            result += nv[0] + (nv[2] == "true" ? "()" : "") + " <span class='method-arg-type'>As " + nv[1] + "</span>";
+            result += (nv[3] == "byval" ? "ByVal " : "") + nv[0] + (nv[2] == "true" ? "()" : "") + " <span class='method-arg-type'>As " + nv[1] + "</span>";
         }
         return result;
     }

@@ -2200,7 +2200,7 @@ var ConvertSub = null;
    } else if ( m.name ==  "_FullScreen"  |  m.name ==  "FullScreen" ) {
       js = (await func_CallMethod(  m))  + "("  + (await func_ConvertFullScreen(  args))  + ");";
    } else {
-      js = (await func_CallMethod(  m))  + "("  + (await func_ConvertMethodParams(  args,    lineNumber))  + ");";
+      js = (await func_CallMethod(  m))  + "("  + (await func_ConvertCallParams(  m,    args,    lineNumber))  + ");";
    }
    ConvertSub =  js;
 return ConvertSub;
@@ -3515,7 +3515,7 @@ var ConvertExpression = null;
                   js =  js +  fneg + "QB.arrayValue("  +  bvar.jsname + ", ["  + (await func_ConvertExpression(  ex2,    lineNumber))  + "]).value";
                }
             } else if ((await func_FindMethod(  word,    m,   "FUNCTION" ,    True)) ) {
-               js =  js +  fneg + "("  + (await func_CallMethod(  m))  + "("  + (await func_ConvertMethodParams(  ex2,    lineNumber))  + "))";
+               js =  js +  fneg + "("  + (await func_CallMethod(  m))  + "("  + (await func_ConvertCallParams(  m,    ex2,    lineNumber))  + "))";
             } else {
                varname = (await String.func_Trim(  word));
                if ( varname !=  "" ) {
@@ -3659,6 +3659,111 @@ var ConvertMethodParams = null;
    ConvertMethodParams =  js;
 return ConvertMethodParams;
 }
+async function func_ConvertCallParams(m/*METHOD*/,args/*STRING*/,lineNumber/*INTEGER*/) {
+if (QB.halted()) { return; }; lineNumber = Math.round(lineNumber); 
+var ConvertCallParams = null;
+/* implicit variables: */ 
+   if ((QB.func_InStr(  m.args,   ":byref"))  ==   0) {
+      ConvertCallParams = (await func_ConvertMethodParams(  args,    lineNumber));
+      return ConvertCallParams;
+   }
+   var js = '';  /* STRING */ var refs = '';  /* STRING */ var argjs = '';  /* STRING */ var setter = '';  /* STRING */ 
+   var argc = 0;  /* INTEGER */ var mc = 0;  /* INTEGER */ var i = 0;  /* INTEGER */ var hasRef = 0;  /* INTEGER */ 
+   var params = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   var margs = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   var ap = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   argc = Math.round( (await func_ListSplit(  args,   params)) );
+   mc = Math.round( (await func_Split(  m.args,   "," ,   margs)) );
+   var ___v561406 = 0; ___l8784156: for ( i=  1; (1 > 0) ? ( i <=  argc) : ( i >=  argc);  i+=1) { if (QB.halted()) { return; } ___v561406++;   if (___v561406 % 100 == 0) { await QB.autoLimit(); }
+      if ( i > 1) {
+         js =  js + ",";
+      }
+      if ( i > 1 &  i <=  mc) {
+         refs =  refs + ",";
+      }
+      if ((await String.func_Trim( QB.arrayValue(params, [ i]).value))  ==  "" ) {
+         js =  js + " undefined";
+      } else {
+         argjs = (await func_ConvertExpression( QB.arrayValue(params, [ i]).value ,    lineNumber));
+         js =  js + " "  +  argjs;
+         if ( i <=  mc) {
+            if ((await func_Split( QB.arrayValue(margs, [ i]).value ,   ":" ,   ap))  > 3) {
+               if (QB.arrayValue(ap, [ 4]).value  ==  "byref" ) {
+                  setter = (await func_ByRefSetter( QB.arrayValue(params, [ i]).value ,    argjs,   QB.arrayValue(ap, [ 2]).value));
+                  if ( setter !=  "" ) {
+                     refs =  refs +  setter;
+                     hasRef = Math.round(  True );
+                  }
+               }
+            }
+         }
+      }
+   } 
+   if ( hasRef) {
+      var ___v9252861 = 0; ___l1999065: for ( i=  argc +  1; (1 > 0) ? ( i <=  mc) : ( i >=  mc);  i+=1) { if (QB.halted()) { return; } ___v9252861++;   if (___v9252861 % 100 == 0) { await QB.autoLimit(); }
+         if ( i > 1) {
+            js =  js + ",";
+         }
+         js =  js + " undefined";
+      } 
+      if ( mc > 0) {
+         js =  js + ",";
+      }
+      js =  js + " ["  +  refs + "]";
+   }
+   ConvertCallParams =  js;
+return ConvertCallParams;
+}
+async function func_ByRefSetter(arg/*STRING*/,argjs/*STRING*/,paramType/*STRING*/) {
+if (QB.halted()) { return; }; 
+var ByRefSetter = null;
+/* implicit variables: */ 
+   ByRefSetter = "";
+   var a = '';  /* STRING */ var c = '';  /* STRING */ var vtype = '';  /* STRING */ var pure = '';  /* STRING */ 
+   var i = 0;  /* INTEGER */ var depth = 0;  /* INTEGER */ 
+   var bvar = {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0};  /* VARIABLE */ 
+   a = (await String.func_Trim(  arg));
+   c = (QB.func_Left(  a,    1));
+   if ( c ==  "" ) {
+      return ByRefSetter;
+   }
+   if ((QB.func_InStr( "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_" ,    c))  ==   0) {
+      return ByRefSetter;
+   }
+   var ___v1277227 = 0; ___l7166154: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  a))) : ( i >= (QB.func_Len(  a)));  i+=1) { if (QB.halted()) { return; } ___v1277227++;   if (___v1277227 % 100 == 0) { await QB.autoLimit(); }
+      c = (QB.func_Mid(  a,    i,    1));
+      if ( c ==  "(" ) {
+         depth = Math.round(  depth +  1 );
+      } else if ( c ==  ")" ) {
+         depth = Math.round(  depth -  1 );
+      } else if ( depth ==   0) {
+         if ((QB.func_InStr( "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$%&!#~`" ,    c))  ==   0) {
+            return ByRefSetter;
+         }
+      }
+   } 
+   pure = (await String.func_Replace(  argjs,   "QB.arrayValue(" ,   ""));
+   if ((QB.func_InStr(  pure,   "("))  > 0 | (QB.func_InStr(  pure,   "await"))  > 0) {
+      return ByRefSetter;
+   }
+   vtype = "";
+   if ((QB.func_InStr(  a,   "("))  ==   0 && (await func_FindVariable(  a,    bvar,    False)) ) {
+      if ( bvar.isConst) {
+         return ByRefSetter;
+      }
+      vtype =  bvar.type;
+   } else if ((QB.func_InStr(  a,   "("))  > 0 | (QB.func_InStr(  a,   "."))  > 0) {
+      vtype = (await func_GetVarType(  a));
+   }
+   if ( vtype ==  ""  |  vtype ==  "UNKNOWN" ) {
+      return ByRefSetter;
+   }
+   if ((await func_NormalizeType( (QB.func_UCase(  vtype))))  !=  (await func_NormalizeType( (QB.func_UCase(  paramType)))) ) {
+      return ByRefSetter;
+   }
+   ByRefSetter = "function($v){"  + (await String.func_Trim(  argjs))  + "=$v;}";
+return ByRefSetter;
+}
 async function func_CallMethod(m/*METHOD*/) {
 if (QB.halted()) { return; }; 
 var CallMethod = null;
@@ -3680,7 +3785,7 @@ var FindVariable = null;
    var i = 0;  /* INTEGER */ 
    var fvarname = '';  /* STRING */ 
    fvarname = (await String.func_Trim( (QB.func_UCase( (await func_RemoveSuffix(  varname))))));
-   var ___v561406 = 0; ___l8784156: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  localVars))) : ( i >= (QB.func_UBound(  localVars)));  i+=1) { if (QB.halted()) { return; } ___v561406++;   if (___v561406 % 100 == 0) { await QB.autoLimit(); }
+   var ___v8707944 = 0; ___l4766153: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  localVars))) : ( i >= (QB.func_UBound(  localVars)));  i+=1) { if (QB.halted()) { return; } ___v8707944++;   if (___v8707944 % 100 == 0) { await QB.autoLimit(); }
       if (QB.arrayValue(localVars, [ i]).value .isArray ==   isArray & (QB.func_UCase( QB.arrayValue(localVars, [ i]).value .name))  ==   fvarname) {
          found = Math.round(  True );
          bvar.type = QB.arrayValue(localVars, [ i]).value .type;
@@ -3690,11 +3795,11 @@ var FindVariable = null;
          bvar.isArray = Math.round( QB.arrayValue(localVars, [ i]).value .isArray );
          bvar.arraySize = Math.round( QB.arrayValue(localVars, [ i]).value .arraySize );
          bvar.typeId = Math.round( QB.arrayValue(localVars, [ i]).value .typeId );
-         break ___l8784156;
+         break ___l4766153;
       }
    } 
    if (~ found) {
-      var ___v9252861 = 0; ___l1999065: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  globalVars))) : ( i >= (QB.func_UBound(  globalVars)));  i+=1) { if (QB.halted()) { return; } ___v9252861++;   if (___v9252861 % 100 == 0) { await QB.autoLimit(); }
+      var ___v3487226 = 0; ___l8031864: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  globalVars))) : ( i >= (QB.func_UBound(  globalVars)));  i+=1) { if (QB.halted()) { return; } ___v3487226++;   if (___v3487226 % 100 == 0) { await QB.autoLimit(); }
          if (QB.arrayValue(globalVars, [ i]).value .isArray ==   isArray & (QB.func_UCase( QB.arrayValue(globalVars, [ i]).value .name))  ==   fvarname) {
             found = Math.round(  True );
             bvar.type = QB.arrayValue(globalVars, [ i]).value .type;
@@ -3704,7 +3809,7 @@ var FindVariable = null;
             bvar.isArray = Math.round( QB.arrayValue(globalVars, [ i]).value .isArray );
             bvar.arraySize = Math.round( QB.arrayValue(globalVars, [ i]).value .arraySize );
             bvar.typeId = Math.round( QB.arrayValue(globalVars, [ i]).value .typeId );
-            break ___l1999065;
+            break ___l8031864;
          }
       } 
    }
@@ -3720,7 +3825,7 @@ var FindMethod = null;
    var found = 0;  /* INTEGER */ 
    found = Math.round(  0 );
    var i = 0;  /* INTEGER */ 
-   var ___v1277227 = 0; ___l7166154: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  localMethods))) : ( i >= (QB.func_UBound(  localMethods)));  i+=1) { if (QB.halted()) { return; } ___v1277227++;   if (___v1277227 % 100 == 0) { await QB.autoLimit(); }
+   var ___v2626260 = 0; ___l6214768: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  localMethods))) : ( i >= (QB.func_UBound(  localMethods)));  i+=1) { if (QB.halted()) { return; } ___v2626260++;   if (___v2626260 % 100 == 0) { await QB.autoLimit(); }
       if (QB.arrayValue(localMethods, [ i]).value .uname ==   umname) {
          found = Math.round(  True );
          m.line = Math.round( QB.arrayValue(localMethods, [ i]).value .line );
@@ -3733,11 +3838,11 @@ var FindMethod = null;
          m.args = QB.arrayValue(localMethods, [ i]).value .args;
          m.sync = Math.round( QB.arrayValue(localMethods, [ i]).value .sync );
          found = Math.round(  i );
-         break ___l7166154;
+         break ___l6214768;
       }
    } 
    if (~ found) {
-      var ___v8707944 = 0; ___l4766153: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  methods))) : ( i >= (QB.func_UBound(  methods)));  i+=1) { if (QB.halted()) { return; } ___v8707944++;   if (___v8707944 % 100 == 0) { await QB.autoLimit(); }
+      var ___v5006956 = 0; ___l3984435: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  methods))) : ( i >= (QB.func_UBound(  methods)));  i+=1) { if (QB.halted()) { return; } ___v5006956++;   if (___v5006956 % 100 == 0) { await QB.autoLimit(); }
          if ((~ includeBuiltIn)  & QB.arrayValue(methods, [ i]).value .builtin) {
          } else if (QB.arrayValue(methods, [ i]).value .uname ==   umname & QB.arrayValue(methods, [ i]).value .type ==   t) {
             found = Math.round(  True );
@@ -3751,11 +3856,11 @@ var FindMethod = null;
             m.args = QB.arrayValue(methods, [ i]).value .args;
             m.sync = Math.round( QB.arrayValue(methods, [ i]).value .sync );
             found = Math.round(  i );
-            break ___l4766153;
+            break ___l3984435;
          }
       } 
       if (~ found) {
-         var ___v3487226 = 0; ___l8031864: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  exportMethods))) : ( i >= (QB.func_UBound(  exportMethods)));  i+=1) { if (QB.halted()) { return; } ___v3487226++;   if (___v3487226 % 100 == 0) { await QB.autoLimit(); }
+         var ___v2597776 = 0; ___l6023253: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  exportMethods))) : ( i >= (QB.func_UBound(  exportMethods)));  i+=1) { if (QB.halted()) { return; } ___v2597776++;   if (___v2597776 % 100 == 0) { await QB.autoLimit(); }
             if (QB.arrayValue(exportMethods, [ i]).value .uname ==   umname & QB.arrayValue(exportMethods, [ i]).value .type ==   t) {
                found = Math.round(  True );
                m.line = Math.round( QB.arrayValue(exportMethods, [ i]).value .line );
@@ -3768,7 +3873,7 @@ var FindMethod = null;
                m.args = QB.arrayValue(exportMethods, [ i]).value .args;
                m.sync = Math.round( QB.arrayValue(exportMethods, [ i]).value .sync );
                found = Math.round(  i );
-               break ___l8031864;
+               break ___l6023253;
             }
          } 
       }
@@ -3781,7 +3886,7 @@ if (QB.halted()) { return; };
 /* implicit variables: */ 
    await sub_AddJSLine(  0,   "");
    var i = 0;  /* INTEGER */ 
-   var ___v2626260 = 0; ___l6214768: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  methods))) : ( i >= (QB.func_UBound(  methods)));  i+=1) { if (QB.halted()) { return; } ___v2626260++;   if (___v2626260 % 100 == 0) { await QB.autoLimit(); }
+   var ___v1396109 = 0; ___l8378968: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  methods))) : ( i >= (QB.func_UBound(  methods)));  i+=1) { if (QB.halted()) { return; } ___v1396109++;   if (___v1396109 % 100 == 0) { await QB.autoLimit(); }
       if ((QB.arrayValue(methods, [ i]).value .line !=   0) ) {
          var lastLine = 0;  /* INTEGER */ 
          lastLine = Math.round( QB.arrayValue(methods, [ i]).value .lastLine );
@@ -3795,6 +3900,8 @@ if (QB.halted()) { return; };
          QB.resizeArray(localVars, [{l:0,u: 0}], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}, false);  /* VARIABLE */ 
          var intConv = '';  /* STRING */ 
          intConv = "";
+         var refWrite = '';  /* STRING */ 
+         refWrite = "";
          var methodDec = '';  /* STRING */ 
          methodDec = "async function "  + QB.arrayValue(methods, [ i]).value .jsname + "(";
          if (QB.arrayValue(methods, [ i]).value .argc > 0) {
@@ -3802,7 +3909,7 @@ if (QB.halted()) { return; };
             var c = 0;  /* INTEGER */ 
             c = Math.round( (await func_Split( QB.arrayValue(methods, [ i]).value .args,   "," ,   args)) );
             var a = 0;  /* INTEGER */ 
-            var ___v5006956 = 0; ___l3984435: for ( a=  1; (1 > 0) ? ( a <=  c) : ( a >=  c);  a+=1) { if (QB.halted()) { return; } ___v5006956++;   if (___v5006956 % 100 == 0) { await QB.autoLimit(); }
+            var ___v9909723 = 0; ___l637532: for ( a=  1; (1 > 0) ? ( a <=  c) : ( a >=  c);  a+=1) { if (QB.halted()) { return; } ___v9909723++;   if (___v9909723 % 100 == 0) { await QB.autoLimit(); }
                var v = 0;  /* INTEGER */ 
                var parts = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
                v = Math.round( (await func_Split( QB.arrayValue(args, [ a]).value ,   ":" ,   parts)) );
@@ -3818,6 +3925,9 @@ if (QB.halted()) { return; };
                methodDec =  methodDec +  bvar.jsname + "/*"  + QB.arrayValue(parts, [ 2]).value  + "*/";
                if ( a < c) {
                   methodDec =  methodDec + ",";
+               }
+               if ( v > 3 && QB.arrayValue(parts, [ 4]).value  ==  "byref" ) {
+                  refWrite =  refWrite + "if ($ref["  + (await String.func_Trim( (QB.func_Str(  a -  1))))  + "]) { $ref["  + (await String.func_Trim( (QB.func_Str(  a -  1))))  + "]("  +  bvar.jsname + "); } ";
                }
                if (~ bvar.isArray) {
                   var typeName = '';  /* STRING */ 
@@ -3836,9 +3946,15 @@ if (QB.halted()) { return; };
                }
             } 
          }
+         if ( refWrite !=  "" ) {
+            methodDec =  methodDec + ", $ref";
+         }
          methodDec =  methodDec + ") {";
          await sub_AddJSLine( QB.arrayValue(methods, [ i]).value .line,    methodDec);
          await sub_AddJSLine( QB.arrayValue(methods, [ i]).value .line,   "if (QB.halted()) { return; }; "  +  intConv);
+         if ( refWrite !=  "" ) {
+            await sub_AddJSLine( QB.arrayValue(methods, [ i]).value .line,   "try {");
+         }
          if (QB.arrayValue(methods, [ i]).value .type ==  "FUNCTION" ) {
             await sub_AddJSLine( QB.arrayValue(methods, [ i]).value .line,   "var "  + (await func_RemoveSuffix( QB.arrayValue(methods, [ i]).value .name))  + " = null;");
             var fvar = {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0};  /* VARIABLE */ 
@@ -3851,12 +3967,15 @@ if (QB.halted()) { return; };
          if (QB.arrayValue(methods, [ i]).value .type ==  "FUNCTION" ) {
             await sub_AddJSLine(  lastLine,   "return "  + (await func_RemoveSuffix( QB.arrayValue(methods, [ i]).value .name))  + ";");
          }
+         if ( refWrite !=  "" ) {
+            await sub_AddJSLine(  lastLine,   "} finally { if ($ref) { "  +  refWrite + "} }");
+         }
          await sub_AddJSLine(  lastLine,   "}");
       }
    } 
    if ((QB.func_UBound(  exportLines))  > 0) {
       await sub_AddJSLine(  0,   "return {");
-      var ___v2597776 = 0; ___l6023253: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  exportLines))) : ( i >= (QB.func_UBound(  exportLines)));  i+=1) { if (QB.halted()) { return; } ___v2597776++;   if (___v2597776 % 100 == 0) { await QB.autoLimit(); }
+      var ___v5489768 = 0; ___l5478771: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  exportLines))) : ( i >= (QB.func_UBound(  exportLines)));  i+=1) { if (QB.halted()) { return; } ___v5489768++;   if (___v5489768 % 100 == 0) { await QB.autoLimit(); }
          await sub_AddJSLine(  i,   QB.arrayValue(exportLines, [ i]).value);
       } 
       await sub_AddJSLine(  0,   "};");
@@ -3871,7 +3990,7 @@ if (QB.halted()) { return; };
    var lcount = 0;  /* INTEGER */ 
    var i = 0;  /* INTEGER */ 
    lcount = Math.round( (await func_Split(  sourceText,    LF,   sourceLines)) );
-   var ___v1396109 = 0; ___l8378968: for ( i=  1; (1 > 0) ? ( i <=  lcount) : ( i >=  lcount);  i+=1) { if (QB.halted()) { return; } ___v1396109++;   if (___v1396109 % 100 == 0) { await QB.autoLimit(); }
+   var ___v1327849 = 0; ___l4677356: for ( i=  1; (1 > 0) ? ( i <=  lcount) : ( i >=  lcount);  i+=1) { if (QB.halted()) { return; } ___v1327849++;   if (___v1327849 % 100 == 0) { await QB.autoLimit(); }
       var fline = '';  /* STRING */ 
       fline = QB.arrayValue(sourceLines, [ i]).value;
       if ((await String.func_StartsWith( (QB.func_LTrim( (QB.func_UCase(  fline)))) ,   "IMPORT ")) ) {
@@ -3959,7 +4078,7 @@ if (QB.halted()) { return; };
    var lcount = 0;  /* INTEGER */ 
    var i = 0;  /* INTEGER */ 
    lcount = Math.round( (await func_Split(  sourceText,    LF,   sourceLines)) );
-   var ___v9909723 = 0; ___l637532: for ( i=  1; (1 > 0) ? ( i <=  lcount) : ( i >=  lcount);  i+=1) { if (QB.halted()) { return; } ___v9909723++;   if (___v9909723 % 100 == 0) { await QB.autoLimit(); }
+   var ___v9429657 = 0; ___l3111601: for ( i=  1; (1 > 0) ? ( i <=  lcount) : ( i >=  lcount);  i+=1) { if (QB.halted()) { return; } ___v9429657++;   if (___v9429657 % 100 == 0) { await QB.autoLimit(); }
       var fline = '';  /* STRING */ 
       fline = QB.arrayValue(sourceLines, [ i]).value;
       if ((await String.func_Trim(  fline))  !=  "" ) {
@@ -3990,12 +4109,12 @@ if (QB.halted()) { return; };
                var j = 0;  /* INTEGER */ 
                var moduleMethods = QB.initArray([{l:0,u: 0}], {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0});  /* METHOD */ 
                moduleMethods =  m.exportMethods;
-               var ___v5489768 = 0; ___l5478771: for ( j=  1; (1 > 0) ? ( j <= (QB.func_UBound(  moduleMethods))) : ( j >= (QB.func_UBound(  moduleMethods)));  j+=1) { if (QB.halted()) { return; } ___v5489768++;   if (___v5489768 % 100 == 0) { await QB.autoLimit(); }
+               var ___v7377666 = 0; ___l4842554: for ( j=  1; (1 > 0) ? ( j <= (QB.func_UBound(  moduleMethods))) : ( j >= (QB.func_UBound(  moduleMethods)));  j+=1) { if (QB.halted()) { return; } ___v7377666++;   if (___v7377666 % 100 == 0) { await QB.autoLimit(); }
                   await sub_AddExportMethod( QB.arrayValue(moduleMethods, [ j]).value ,    moduleName + ".");
                } 
                var moduleConsts = QB.initArray([{l:0,u: 0}], {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0});  /* METHOD */ 
                moduleConsts =  m.exportConsts;
-               var ___v1327849 = 0; ___l4677356: for ( j=  1; (1 > 0) ? ( j <= (QB.func_UBound(  moduleConsts))) : ( j >= (QB.func_UBound(  moduleConsts)));  j+=1) { if (QB.halted()) { return; } ___v1327849++;   if (___v1327849 % 100 == 0) { await QB.autoLimit(); }
+               var ___v9195389 = 0; ___l7825921: for ( j=  1; (1 > 0) ? ( j <= (QB.func_UBound(  moduleConsts))) : ( j >= (QB.func_UBound(  moduleConsts)));  j+=1) { if (QB.halted()) { return; } ___v9195389++;   if (___v9195389 % 100 == 0) { await QB.autoLimit(); }
                   await sub_AddExportConst( QB.arrayValue(moduleConsts, [ j]).value ,    moduleName + ".");
                } 
                continue;
@@ -4005,7 +4124,7 @@ if (QB.halted()) { return; };
             }
          }
          fline = (await String.func_Replace(  fline,    CR,   ""));
-         var ___v9429657 = 0; ___l3111601: while ((await String.func_EndsWith(  fline,   " _"))) { if (QB.halted()) { return; }___v9429657++;   if (___v9429657 % 100 == 0) { await QB.autoLimit(); }
+         var ___v3125702 = 0; ___l6319283: while ((await String.func_EndsWith(  fline,   " _"))) { if (QB.halted()) { return; }___v3125702++;   if (___v3125702 % 100 == 0) { await QB.autoLimit(); }
             i = Math.round(  i +  1 );
             var nextLine = '';  /* STRING */ 
             nextLine = (await String.func_Replace( QB.arrayValue(sourceLines, [ i]).value ,    CR,   ""));
@@ -4029,7 +4148,7 @@ var ReadLine = null;
    quoteDepth = Math.round(  0 );
    var includeExit = 0;  /* INTEGER */ 
    var i = 0;  /* INTEGER */ 
-   var ___v7377666 = 0; ___l4842554: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  fline))) : ( i >= (QB.func_Len(  fline)));  i+=1) { if (QB.halted()) { return; } ___v7377666++;   if (___v7377666 % 100 == 0) { await QB.autoLimit(); }
+   var ___v1635720 = 0; ___l2547145: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  fline))) : ( i >= (QB.func_Len(  fline)));  i+=1) { if (QB.halted()) { return; } ___v1635720++;   if (___v1635720 % 100 == 0) { await QB.autoLimit(); }
       var c = '';  /* STRING */ var c4 = '';  /* STRING */ var comment = '';  /* STRING */ 
       c = (QB.func_Mid(  fline,    i,    1));
       c4 = (QB.func_UCase( (QB.func_Mid(  fline,    i,    4))));
@@ -4085,7 +4204,7 @@ var ReadLine = null;
             }
          }
          fline = (QB.func_Left(  fline,    i -  1));
-         break ___l4842554;
+         break ___l2547145;
       }
    } 
    ReadLine =  rawJS;
@@ -4132,7 +4251,7 @@ var ReadLine = null;
       var dcount = 0;  /* INTEGER */ 
       var de = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
       dcount = Math.round( (await func_ListSplit(  dstr,   de)) );
-      var ___v9195389 = 0; ___l7825921: for ( i=  1; (1 > 0) ? ( i <=  dcount) : ( i >=  dcount);  i+=1) { if (QB.halted()) { return; } ___v9195389++;   if (___v9195389 % 100 == 0) { await QB.autoLimit(); }
+      var ___v1460751 = 0; ___l1686279: for ( i=  1; (1 > 0) ? ( i <=  dcount) : ( i >=  dcount);  i+=1) { if (QB.halted()) { return; } ___v1460751++;   if (___v1460751 % 100 == 0) { await QB.autoLimit(); }
          index = Math.round( (QB.func_UBound(  dataArray))  +  1 );
          QB.resizeArray(dataArray, [{l:0,u: index}], '', true);  /* STRING */ 
          QB.arrayValue(dataArray, [ index]).value = QB.arrayValue(de, [ i]).value;
@@ -4140,7 +4259,7 @@ var ReadLine = null;
       return ReadLine;
    }
    var ifIdx = 0;  /* INTEGER */ var thenIdx = 0;  /* INTEGER */ var elseIdx = 0;  /* INTEGER */ 
-   var ___v3125702 = 0; ___l6319283: for ( i=  1; (1 > 0) ? ( i <=  wcount) : ( i >=  wcount);  i+=1) { if (QB.halted()) { return; } ___v3125702++;   if (___v3125702 % 100 == 0) { await QB.autoLimit(); }
+   var ___v3999795 = 0; ___l6733892: for ( i=  1; (1 > 0) ? ( i <=  wcount) : ( i >=  wcount);  i+=1) { if (QB.halted()) { return; } ___v3999795++;   if (___v3999795 % 100 == 0) { await QB.autoLimit(); }
       word = (QB.func_UCase( QB.arrayValue(words, [ i]).value));
       if ( word ==  "IF" ) {
          ifIdx = Math.round(  i );
@@ -4179,7 +4298,7 @@ if (QB.halted()) { return; }; lineIndex = Math.round(lineIndex);
    var quoteDepth = 0;  /* INTEGER */ 
    quoteDepth = Math.round(  0 );
    var i = 0;  /* INTEGER */ 
-   var ___v1635720 = 0; ___l2547145: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  fline))) : ( i >= (QB.func_Len(  fline)));  i+=1) { if (QB.halted()) { return; } ___v1635720++;   if (___v1635720 % 100 == 0) { await QB.autoLimit(); }
+   var ___v8875123 = 0; ___l2321104: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  fline))) : ( i >= (QB.func_Len(  fline)));  i+=1) { if (QB.halted()) { return; } ___v8875123++;   if (___v8875123 % 100 == 0) { await QB.autoLimit(); }
       var c = '';  /* STRING */ 
       c = (QB.func_Mid(  fline,    i,    1));
       if ( c ==  (QB.func_Chr(  34)) ) {
@@ -4204,7 +4323,7 @@ if (QB.halted()) { return; };
    var pcount = 0;  /* INTEGER */ 
    var rawJS = 0;  /* INTEGER */ 
    var parts = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
-   var ___v1460751 = 0; ___l1686279: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  lines))) : ( i >= (QB.func_UBound(  lines)));  i+=1) { if (QB.halted()) { return; } ___v1460751++;   if (___v1460751 % 100 == 0) { await QB.autoLimit(); }
+   var ___v5968401 = 0; ___l9034233: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  lines))) : ( i >= (QB.func_UBound(  lines)));  i+=1) { if (QB.halted()) { return; } ___v5968401++;   if (___v5968401 % 100 == 0) { await QB.autoLimit(); }
       pcount = Math.round( (await func_Split( QB.arrayValue(lines, [ i]).value .text,   " " ,   parts)) );
       var word = '';  /* STRING */ 
       word = (QB.func_UCase( QB.arrayValue(parts, [ 1]).value));
@@ -4249,13 +4368,21 @@ if (QB.halted()) { return; };
             var a = 0;  /* INTEGER */ 
             var args = '';  /* STRING */ 
             args = "";
-            var ___v3999795 = 0; ___l6733892: for ( a=  1; (1 > 0) ? ( a <=  m.argc) : ( a >=  m.argc);  a+=1) { if (QB.halted()) { return; } ___v3999795++;   if (___v3999795 % 100 == 0) { await QB.autoLimit(); }
+            var ___v3745893 = 0; ___l2306401: for ( a=  1; (1 > 0) ? ( a <=  m.argc) : ( a >=  m.argc);  a+=1) { if (QB.halted()) { return; } ___v3745893++;   if (___v3745893 % 100 == 0) { await QB.autoLimit(); }
                var aparts = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
                var apcount = 0;  /* INTEGER */ 
                var argname = '';  /* STRING */ 
                var isArray = '';  /* STRING */ 
                isArray = "false";
+               var passMode = '';  /* STRING */ 
+               passMode = "";
                apcount = Math.round( (await func_Split( QB.arrayValue(arga, [ a]).value ,   " " ,   aparts)) );
+               if ( apcount > 1 && ((QB.func_UCase( QB.arrayValue(aparts, [ 1]).value))  ==  "BYVAL"  | (QB.func_UCase( QB.arrayValue(aparts, [ 1]).value))  ==  "BYREF") ) {
+                  if ((QB.func_UCase( QB.arrayValue(aparts, [ 1]).value))  ==  "BYVAL" ) {
+                     passMode = "byval";
+                  }
+                  apcount = Math.round( (await func_Split( (await func_Join( aparts ,    2,    - 1,   " ")) ,   " " ,   aparts)) );
+               }
                argname = QB.arrayValue(aparts, [ 1]).value;
                if ((await String.func_EndsWith(  argname,   "()")) ) {
                   isArray = "true";
@@ -4273,6 +4400,9 @@ if (QB.halted()) { return; };
                } else {
                   args =  args +  argname + ":"  + (await func_DataTypeFromName( QB.arrayValue(aparts, [ 1]).value))  + ":"  +  isArray;
                }
+               if ( passMode !=  "" ) {
+                  args =  args + ":"  +  passMode;
+               }
                if ( a !=   m.argc) {
                   args =  args + ",";
                }
@@ -4289,6 +4419,223 @@ if (QB.halted()) { return; };
          }
       }
    } 
+   await sub_FindByRefParams();
+}
+async function sub_FindByRefParams() {
+if (QB.halted()) { return; }; 
+/* implicit variables: */ 
+   var i = 0;  /* INTEGER */ var j = 0;  /* INTEGER */ var k = 0;  /* INTEGER */ var a = 0;  /* INTEGER */ var pc = 0;  /* INTEGER */ var tc = 0;  /* INTEGER */ var changed = 0;  /* INTEGER */ var rawJS = 0;  /* INTEGER */ var isCall = 0;  /* INTEGER */ var isWriter = 0;  /* INTEGER */ var isTarget = 0;  /* INTEGER */ 
+   var first = '';  /* STRING */ var tok = '';  /* STRING */ var prevTok = '';  /* STRING */ var newArgs = '';  /* STRING */ 
+   var mref = {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0};  /* METHOD */ 
+   var args = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   var ap = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   var toks = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   var pnames = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   var pmod = QB.initArray([{l:0,u: 0}], 0);  /* INTEGER */ 
+   changed = Math.round(  True );
+   var ___v4185213 = 0; ___l2441943: while ( changed) { if (QB.halted()) { return; }___v4185213++;   if (___v4185213 % 100 == 0) { await QB.autoLimit(); }
+      changed = Math.round(  False );
+      var ___v7116151 = 0; ___l4836138: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  methods))) : ( i >= (QB.func_UBound(  methods)));  i+=1) { if (QB.halted()) { return; } ___v7116151++;   if (___v7116151 % 100 == 0) { await QB.autoLimit(); }
+         if (QB.arrayValue(methods, [ i]).value .line > 0 & QB.arrayValue(methods, [ i]).value .lastLine >QB.arrayValue(methods, [ i]).value .line & QB.arrayValue(methods, [ i]).value .argc > 0) {
+            pc = Math.round( (await func_Split( QB.arrayValue(methods, [ i]).value .args,   "," ,   args)) );
+            QB.resizeArray(pnames, [{l:0,u: pc}], '', false);  /* STRING */ 
+            QB.resizeArray(pmod, [{l:0,u: pc}], 0, false);  /* INTEGER */ 
+            var candidates = 0;  /* INTEGER */ 
+            candidates = Math.round(  0 );
+            var ___v9288051 = 0; ___l1952748: for ( a=  1; (1 > 0) ? ( a <=  pc) : ( a >=  pc);  a+=1) { if (QB.halted()) { return; } ___v9288051++;   if (___v9288051 % 100 == 0) { await QB.autoLimit(); }
+               QB.arrayValue(pnames, [ a]).value = "";
+               if ((await func_Split( QB.arrayValue(args, [ a]).value ,   ":" ,   ap))  ==   3) {
+                  if (QB.arrayValue(ap, [ 3]).value  !=  "true"  & (await func_IsScalarType( QB.arrayValue(ap, [ 2]).value)) ) {
+                     QB.arrayValue(pnames, [ a]).value = (QB.func_UCase( (await func_RemoveSuffix( QB.arrayValue(ap, [ 1]).value))));
+                     candidates = Math.round(  candidates +  1 );
+                  }
+               }
+            } 
+            if ( candidates > 0) {
+               rawJS = Math.round(  False );
+               var ___v5976256 = 0; ___l1121866: for ( j= QB.arrayValue(methods, [ i]).value .line +  1; (1 > 0) ? ( j <= QB.arrayValue(methods, [ i]).value .lastLine -  1) : ( j >= QB.arrayValue(methods, [ i]).value .lastLine -  1);  j+=1) { if (QB.halted()) { return; } ___v5976256++;   if (___v5976256 % 100 == 0) { await QB.autoLimit(); }
+                  tc = Math.round( (await func_ScanTokens( QB.arrayValue(lines, [ j]).value .text,   toks)) );
+                  if ( tc > 0) {
+                     first = (QB.func_UCase( QB.arrayValue(toks, [ 1]).value));
+                     if ( first ==  "$IF"  &  tc > 1) {
+                        if ((QB.func_UCase( QB.arrayValue(toks, [ 2]).value))  ==  "JAVASCRIPT" ) {
+                           rawJS = Math.round(  True );
+                        }
+                     } else if ((QB.func_Left(  first,    4))  ==  "$END" ) {
+                        rawJS = Math.round(  False );
+                     }
+                  }
+                  if ( tc > 0 & ~ rawJS) {
+                     isWriter = Math.round(  False );
+                     if ( tc > 1 && QB.arrayValue(toks, [ 2]).value  ==  "=" ) {
+                     } else if ( first ==  "INPUT"  |  first ==  "READ"  |  first ==  "SWAP"  |  first ==  "GET"  |  first ==  "MID$"  |  first ==  "LSET"  |  first ==  "RSET"  |  first ==  "FIELD" ) {
+                        isWriter = Math.round(  True );
+                     } else if ( first ==  "LINE"  &  tc > 1) {
+                        if ((QB.func_UCase( QB.arrayValue(toks, [ 2]).value))  ==  "INPUT" ) {
+                           isWriter = Math.round(  True );
+                        }
+                     }
+                     var refToks = QB.initArray([{l:0,u: tc}], 0);  /* INTEGER */ 
+                     var ___v5440120 = 0; ___l4720581: for ( k=  1; (1 > 0) ? ( k <=  tc) : ( k >=  tc);  k+=1) { if (QB.halted()) { return; } ___v5440120++;   if (___v5440120 % 100 == 0) { await QB.autoLimit(); }
+                        if ( k ==   1 | ( k ==   2 &  first ==  "CALL") ) {
+                           if ((await func_FindMethod( QB.arrayValue(toks, [ k]).value ,    mref,   "SUB" ,    False)) ) {
+                              if ((QB.func_InStr(  mref.args,   ":byref"))  > 0) {
+                                 if ( k < tc &&  k ==   2 && QB.arrayValue(toks, [ k +  1]).value  ==  "(" ) {
+                                    await sub_MarkByRefArgs( toks ,    tc,    k +  2,    True,    mref.args,   refToks);
+                                 } else {
+                                    await sub_MarkByRefArgs( toks ,    tc,    k +  1,    False,    mref.args,   refToks);
+                                 }
+                              }
+                           }
+                        }
+                        if ( k < tc && QB.arrayValue(toks, [ k +  1]).value  ==  "(" ) {
+                           if ((await func_FindMethod( QB.arrayValue(toks, [ k]).value ,    mref,   "FUNCTION" ,    False)) ) {
+                              if ((QB.func_InStr(  mref.args,   ":byref"))  > 0) {
+                                 await sub_MarkByRefArgs( toks ,    tc,    k +  2,    True,    mref.args,   refToks);
+                              }
+                           }
+                        }
+                     } 
+                     var ___v9045077 = 0; ___l1798958: for ( k=  1; (1 > 0) ? ( k <=  tc) : ( k >=  tc);  k+=1) { if (QB.halted()) { return; } ___v9045077++;   if (___v9045077 % 100 == 0) { await QB.autoLimit(); }
+                        tok = (QB.func_UCase( (await func_RemoveSuffix( QB.arrayValue(toks, [ k]).value))));
+                        prevTok = "";
+                        if ( k > 1) {
+                           prevTok = (QB.func_UCase( QB.arrayValue(toks, [ k -  1]).value));
+                        }
+                        isTarget = Math.round(  False );
+                        if ( k < tc && QB.arrayValue(toks, [ k +  1]).value  ==  "=" ) {
+                           if ( k ==   1 |  prevTok ==  "LET"  |  prevTok ==  "FOR" ) {
+                              isTarget = Math.round(  True );
+                           }
+                           if ( k ==   1 && (await func_IsUndefinedCheck( QB.arrayValue(lines, [ j -  1]).value .text,    tok)) ) {
+                              isTarget = Math.round(  False );
+                           }
+                        }
+                        if ( isTarget |  isWriter | QB.arrayValue(refToks, [ k]).value ) {
+                           var ___v2361271 = 0; ___l2713823: for ( a=  1; (1 > 0) ? ( a <=  pc) : ( a >=  pc);  a+=1) { if (QB.halted()) { return; } ___v2361271++;   if (___v2361271 % 100 == 0) { await QB.autoLimit(); }
+                              if (QB.arrayValue(pmod, [ a]).value  ==   0 & QB.arrayValue(pnames, [ a]).value  !=  ""  & QB.arrayValue(pnames, [ a]).value  ==   tok) {
+                                 QB.arrayValue(pmod, [ a]).value = Math.round(  1 );
+                              }
+                           } 
+                        }
+                     } 
+                  }
+               } 
+               newArgs = "";
+               var ___v5051253 = 0; ___l832869: for ( a=  1; (1 > 0) ? ( a <=  pc) : ( a >=  pc);  a+=1) { if (QB.halted()) { return; } ___v5051253++;   if (___v5051253 % 100 == 0) { await QB.autoLimit(); }
+                  if ( a > 1) {
+                     newArgs =  newArgs + ",";
+                  }
+                  newArgs =  newArgs + QB.arrayValue(args, [ a]).value;
+                  if (QB.arrayValue(pmod, [ a]).value ) {
+                     newArgs =  newArgs + ":byref";
+                  }
+               } 
+               if ( newArgs !=  QB.arrayValue(methods, [ i]).value .args) {
+                  QB.arrayValue(methods, [ i]).value .args =  newArgs;
+                  changed = Math.round(  True );
+               }
+            }
+         }
+      } 
+   }
+}
+async function sub_MarkByRefArgs(toks/*STRING*/,tc/*INTEGER*/,startTok/*INTEGER*/,parenForm/*INTEGER*/,margs/*STRING*/,refToks/*INTEGER*/) {
+if (QB.halted()) { return; }; tc = Math.round(tc); startTok = Math.round(startTok); parenForm = Math.round(parenForm); 
+/* implicit variables: */ 
+   var params = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   var pc = 0;  /* INTEGER */ var t = 0;  /* INTEGER */ var argIndex = 0;  /* INTEGER */ var argStart = 0;  /* INTEGER */ var depth = 0;  /* INTEGER */ var argEnd = 0;  /* INTEGER */ 
+   pc = Math.round( (await func_Split(  margs,   "," ,   params)) );
+   argIndex = Math.round(  1 );
+   argStart = Math.round(  startTok );
+   t = Math.round(  startTok );
+   var ___v9859242 = 0; ___l7871563: while ( t <=  tc +  1) { if (QB.halted()) { return; }___v9859242++;   if (___v9859242 % 100 == 0) { await QB.autoLimit(); }
+      argEnd = Math.round(  False );
+      if ( t > tc) {
+         argEnd = Math.round(  True );
+      } else if (QB.arrayValue(toks, [ t]).value  ==  "(" ) {
+         depth = Math.round(  depth +  1 );
+      } else if (QB.arrayValue(toks, [ t]).value  ==  ")" ) {
+         if ( depth ==   0) {
+            if ( parenForm) {
+               argEnd = Math.round(  True );
+            }
+         } else {
+            depth = Math.round(  depth -  1 );
+         }
+      } else if (QB.arrayValue(toks, [ t]).value  ==  ","  &  depth ==   0) {
+         argEnd = Math.round(  True );
+      }
+      if ( argEnd) {
+         if ( t -  argStart ==   1 &  argIndex <=  pc) {
+            if ((QB.func_InStr( QB.arrayValue(params, [ argIndex]).value ,   ":byref"))  > 0) {
+               QB.arrayValue(refToks, [ argStart]).value = Math.round(  True );
+            }
+         }
+         if ( t > tc || QB.arrayValue(toks, [ t]).value  ==  ")" ) {
+            break ___l7871563;
+         }
+         argIndex = Math.round(  argIndex +  1 );
+         argStart = Math.round(  t +  1 );
+      }
+      t = Math.round(  t +  1 );
+   }
+}
+async function func_IsUndefinedCheck(text/*STRING*/,uname/*STRING*/) {
+if (QB.halted()) { return; }; 
+var IsUndefinedCheck = null;
+/* implicit variables: */ 
+   var t = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
+   IsUndefinedCheck =  False;
+   if ((await func_ScanTokens(  text,   t))  ==   5) {
+      if ((QB.func_UCase( QB.arrayValue(t, [ 1]).value))  ==  "IF"  & (QB.func_UCase( (await func_RemoveSuffix( QB.arrayValue(t, [ 2]).value))))  ==   uname & QB.arrayValue(t, [ 3]).value  ==  "="  & (QB.func_UCase( QB.arrayValue(t, [ 4]).value))  ==  "UNDEFINED"  & (QB.func_UCase( QB.arrayValue(t, [ 5]).value))  ==  "THEN" ) {
+         IsUndefinedCheck =  True;
+      }
+   }
+return IsUndefinedCheck;
+}
+async function func_IsScalarType(typeName/*STRING*/) {
+if (QB.halted()) { return; }; 
+var IsScalarType = null;
+/* implicit variables: */ 
+   var t = '';  /* STRING */ 
+   t = (await func_NormalizeType( (QB.func_UCase(  typeName))));
+   IsScalarType = ( t ==  "STRING"  |  t ==  "SINGLE"  |  t ==  "DOUBLE"  |  t ==  "_FLOAT"  |  t ==  "INTEGER"  |  t ==  "_UNSIGNED INTEGER"  |  t ==  "LONG"  |  t ==  "_UNSIGNED LONG"  |  t ==  "_INTEGER64"  |  t ==  "_UNSIGNED _INTEGER64"  |  t ==  "_BYTE"  |  t ==  "_UNSIGNED _BYTE"  |  t ==  "_BIT"  |  t ==  "_UNSIGNED _BIT"  |  t ==  "_OFFSET"  |  t ==  "_UNSIGNED _OFFSET");
+return IsScalarType;
+}
+async function func_ScanTokens(text/*STRING*/,toks/*STRING*/) {
+if (QB.halted()) { return; }; 
+var ScanTokens = null;
+/* implicit variables: */ 
+   QB.resizeArray(toks, [{l:0,u: 0}], '', false);  /* STRING */ 
+   var i = 0;  /* INTEGER */ var count = 0;  /* INTEGER */ var inString = 0;  /* INTEGER */ 
+   var c = '';  /* STRING */ var word = '';  /* STRING */ 
+   var ___v3514438 = 0; ___l1925381: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  text))  +  1) : ( i >= (QB.func_Len(  text))  +  1);  i+=1) { if (QB.halted()) { return; } ___v3514438++;   if (___v3514438 % 100 == 0) { await QB.autoLimit(); }
+      c = (QB.func_Mid(  text,    i,    1));
+      if ( inString) {
+         if ( c ==  (QB.func_Chr(  34)) ) {
+            inString = Math.round(  False );
+         }
+      } else if ( c !=  ""  & ((QB.func_InStr( "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.$%&!#~`" ,    c))  > 0) ) {
+         word =  word +  c;
+      } else {
+         if ( word !=  "" ) {
+            count = Math.round(  count +  1 );
+            QB.resizeArray(toks, [{l:0,u: count}], '', true);  /* STRING */ 
+            QB.arrayValue(toks, [ count]).value =  word;
+            word = "";
+         }
+         if ( c ==  (QB.func_Chr(  34)) ) {
+            inString = Math.round(  True );
+         } else if ( c !=  ""  &  c !=  " "  &  c !=  (QB.func_Chr(  9)) ) {
+            count = Math.round(  count +  1 );
+            QB.resizeArray(toks, [{l:0,u: count}], '', true);  /* STRING */ 
+            QB.arrayValue(toks, [ count]).value =  c;
+         }
+      }
+   } 
+   ScanTokens =  count;
+return ScanTokens;
 }
 async function func_Split(sourceString/*STRING*/,delimiter/*STRING*/,results/*STRING*/) {
 if (QB.halted()) { return; }; 
@@ -4300,7 +4647,7 @@ var Split = null;
    if ( delimiter ==  " " ) {
       cstr = (QB.func_RTrim( (QB.func_LTrim(  cstr))));
       p = Math.round( (QB.func_InStr(  cstr,   "  ")) );
-      var ___v8875123 = 0; ___l2321104: while ( p > 0) { if (QB.halted()) { return; }___v8875123++;   if (___v8875123 % 100 == 0) { await QB.autoLimit(); }
+      var ___v4860913 = 0; ___l9759841: while ( p > 0) { if (QB.halted()) { return; }___v4860913++;   if (___v4860913 % 100 == 0) { await QB.autoLimit(); }
          cstr = (QB.func_Mid(  cstr,    1,    p -  1))  + (QB.func_Mid(  cstr,    p +  1));
          p = Math.round( (QB.func_InStr(  cstr,   "  ")) );
       }
@@ -4308,7 +4655,7 @@ var Split = null;
    curpos = Math.round(  1 );
    arrpos = Math.round(  0 );
    dpos = Math.round( (QB.func_InStr(  curpos,    cstr,    delimiter)) );
-   var ___v5968401 = 0; ___l9034233: while (!( dpos ==   0)) { if (QB.halted()) { return; }___v5968401++;   if (___v5968401 % 100 == 0) { await QB.autoLimit(); }
+   var ___v8026550 = 0; ___l7420856: while (!( dpos ==   0)) { if (QB.halted()) { return; }___v8026550++;   if (___v8026550 % 100 == 0) { await QB.autoLimit(); }
       arrpos = Math.round(  arrpos +  1 );
       QB.resizeArray(results, [{l:0,u: arrpos}], '', true);  /* STRING */ 
       QB.arrayValue(results, [ arrpos]).value = (QB.func_Mid(  cstr,    curpos,    dpos -  curpos));
@@ -4334,7 +4681,7 @@ var SLSplit = null;
    var result = '';  /* STRING */ 
    var count = 0;  /* INTEGER */ 
    var i = 0;  /* INTEGER */ 
-   var ___v3745893 = 0; ___l2306401: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  cstr))) : ( i >= (QB.func_Len(  cstr)));  i+=1) { if (QB.halted()) { return; } ___v3745893++;   if (___v3745893 % 100 == 0) { await QB.autoLimit(); }
+   var ___v943555 = 0; ___l5727899: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  cstr))) : ( i >= (QB.func_Len(  cstr)));  i+=1) { if (QB.halted()) { return; } ___v943555++;   if (___v943555 % 100 == 0) { await QB.autoLimit(); }
       var c = '';  /* STRING */ var c2 = '';  /* STRING */ 
       c = (QB.func_Mid(  cstr,    i,    1));
       c2 = (QB.func_Mid(  cstr,    i,    2));
@@ -4430,7 +4777,7 @@ if (QB.halted()) { return; }; lineNumber = Math.round(lineNumber);
    var i = 0;  /* INTEGER */ 
    var quoteMode = 0;  /* INTEGER */ 
    var paren = 0;  /* INTEGER */ 
-   var ___v4185213 = 0; ___l2441943: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  sourceString))) : ( i >= (QB.func_Len(  sourceString)));  i+=1) { if (QB.halted()) { return; } ___v4185213++;   if (___v4185213 % 100 == 0) { await QB.autoLimit(); }
+   var ___v2033024 = 0; ___l9712480: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  sourceString))) : ( i >= (QB.func_Len(  sourceString)));  i+=1) { if (QB.halted()) { return; } ___v2033024++;   if (___v2033024 % 100 == 0) { await QB.autoLimit(); }
       var c = '';  /* STRING */ 
       c = (QB.func_Mid(  sourceString,    i,    1));
       if ( c ==  (QB.func_Chr(  34)) ) {
@@ -4462,7 +4809,7 @@ var SLSplit2 = null;
    var paren = 0;  /* INTEGER */ 
    var count = 0;  /* INTEGER */ 
    var i = 0;  /* INTEGER */ 
-   var ___v7116151 = 0; ___l4836138: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  cstr))) : ( i >= (QB.func_Len(  cstr)));  i+=1) { if (QB.halted()) { return; } ___v7116151++;   if (___v7116151 % 100 == 0) { await QB.autoLimit(); }
+   var ___v366079 = 0; ___l3564434: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  cstr))) : ( i >= (QB.func_Len(  cstr)));  i+=1) { if (QB.halted()) { return; } ___v366079++;   if (___v366079 % 100 == 0) { await QB.autoLimit(); }
       var c = '';  /* STRING */ 
       c = (QB.func_Mid(  cstr,    i,    1));
       if ( c ==  (QB.func_Chr(  34)) ) {
@@ -4512,7 +4859,7 @@ var ListSplit = null;
    var count = 0;  /* INTEGER */ 
    var paren = 0;  /* INTEGER */ 
    var i = 0;  /* INTEGER */ 
-   var ___v9288051 = 0; ___l1952748: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  cstr))) : ( i >= (QB.func_Len(  cstr)));  i+=1) { if (QB.halted()) { return; } ___v9288051++;   if (___v9288051 % 100 == 0) { await QB.autoLimit(); }
+   var ___v7114061 = 0; ___l5148522: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  cstr))) : ( i >= (QB.func_Len(  cstr)));  i+=1) { if (QB.halted()) { return; } ___v7114061++;   if (___v7114061 % 100 == 0) { await QB.autoLimit(); }
       var c = '';  /* STRING */ 
       c = (QB.func_Mid(  cstr,    i,    1));
       if ( c ==  (QB.func_Chr(  34)) ) {
@@ -4558,7 +4905,7 @@ var PrintSplit = null;
    var count = 0;  /* INTEGER */ 
    var paren = 0;  /* INTEGER */ 
    var i = 0;  /* INTEGER */ 
-   var ___v5976256 = 0; ___l1121866: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  cstr))) : ( i >= (QB.func_Len(  cstr)));  i+=1) { if (QB.halted()) { return; } ___v5976256++;   if (___v5976256 % 100 == 0) { await QB.autoLimit(); }
+   var ___v8600287 = 0; ___l6653845: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  cstr))) : ( i >= (QB.func_Len(  cstr)));  i+=1) { if (QB.halted()) { return; } ___v8600287++;   if (___v8600287 % 100 == 0) { await QB.autoLimit(); }
       var c = '';  /* STRING */ 
       c = (QB.func_Mid(  cstr,    i,    1));
       if ( c ==  (QB.func_Chr(  34)) ) {
@@ -4609,7 +4956,7 @@ if (QB.halted()) { return; };
    await QB.sub_Print(["Methods"]);
    await QB.sub_Print(["------------------------------------------------------------"]);
    var i = 0;  /* INTEGER */ 
-   var ___v5440120 = 0; ___l4720581: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  methods))) : ( i >= (QB.func_UBound(  methods)));  i+=1) { if (QB.halted()) { return; } ___v5440120++;   if (___v5440120 % 100 == 0) { await QB.autoLimit(); }
+   var ___v3765875 = 0; ___l438575: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  methods))) : ( i >= (QB.func_UBound(  methods)));  i+=1) { if (QB.halted()) { return; } ___v3765875++;   if (___v3765875 % 100 == 0) { await QB.autoLimit(); }
       var m = {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0};  /* METHOD */ 
       m = QB.arrayValue(methods, [ i]).value;
       await QB.sub_Print([(QB.func_Str(  m.line))  + ": "  +  m.type + " - "  +  m.name + " ["  +  m.jsname + "] - "  +  m.returnType + " - "  +  m.args]);
@@ -4622,12 +4969,12 @@ if (QB.halted()) { return; };
    await QB.sub_Print(["Types"]);
    await QB.sub_Print(["------------------------------------------------------------"]);
    var i = 0;  /* INTEGER */ 
-   var ___v9045077 = 0; ___l1798958: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  types))) : ( i >= (QB.func_UBound(  types)));  i+=1) { if (QB.halted()) { return; } ___v9045077++;   if (___v9045077 % 100 == 0) { await QB.autoLimit(); }
+   var ___v1362121 = 0; ___l1632485: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  types))) : ( i >= (QB.func_UBound(  types)));  i+=1) { if (QB.halted()) { return; } ___v1362121++;   if (___v1362121 % 100 == 0) { await QB.autoLimit(); }
       var t = {line:0,name:'',argc:0,args:''};  /* QBTYPE */ 
       t = QB.arrayValue(types, [ i]).value;
       await QB.sub_Print([(QB.func_Str(  t.line))  + ": "  +  t.name]);
       var v = 0;  /* INTEGER */ 
-      var ___v2361271 = 0; ___l2713823: for ( v=  1; (1 > 0) ? ( v <= (QB.func_UBound(  typeVars))) : ( v >= (QB.func_UBound(  typeVars)));  v+=1) { if (QB.halted()) { return; } ___v2361271++;   if (___v2361271 % 100 == 0) { await QB.autoLimit(); }
+      var ___v4681948 = 0; ___l1559812: for ( v=  1; (1 > 0) ? ( v <= (QB.func_UBound(  typeVars))) : ( v >= (QB.func_UBound(  typeVars)));  v+=1) { if (QB.halted()) { return; } ___v4681948++;   if (___v4681948 % 100 == 0) { await QB.autoLimit(); }
          if (QB.arrayValue(typeVars, [ i]).value .typeId ==   i) {
             await QB.sub_Print(["  -> "  + QB.arrayValue(typeVars, [ v]).value .name + ": "  + QB.arrayValue(typeVars, [ v]).value .type]);
          }
@@ -4992,7 +5339,7 @@ if (QB.halted()) { return; };
    var pairs = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
    count = Math.round( (await func_Split(  args,   "," ,   pairs)) );
    var i = 0;  /* INTEGER */ 
-   var ___v5051253 = 0; ___l832869: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  pairs))) : ( i >= (QB.func_UBound(  pairs)));  i+=1) { if (QB.halted()) { return; } ___v5051253++;   if (___v5051253 % 100 == 0) { await QB.autoLimit(); }
+   var ___v4142913 = 0; ___l8544910: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  pairs))) : ( i >= (QB.func_UBound(  pairs)));  i+=1) { if (QB.halted()) { return; } ___v4142913++;   if (___v4142913 % 100 == 0) { await QB.autoLimit(); }
       var nv = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
       count = Math.round( (await func_Split( QB.arrayValue(pairs, [ i]).value ,   ":" ,   nv)) );
       var tvar = {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0};  /* VARIABLE */ 
@@ -5022,7 +5369,7 @@ var RemoveSuffix = null;
    var c = '';  /* STRING */ 
    vname = (await String.func_Trim(  vname));
    i = Math.round( (QB.func_Len(  vname)) );
-   var ___v9859242 = 0; ___l7871563: while (~ done) { if (QB.halted()) { return; }___v9859242++;   if (___v9859242 % 100 == 0) { await QB.autoLimit(); }
+   var ___v534278 = 0; ___l5163234: while (~ done) { if (QB.halted()) { return; }___v534278++;   if (___v534278 % 100 == 0) { await QB.autoLimit(); }
       c = (QB.func_Mid(  vname,    i,    1));
       if ( c ==  "`"  |  c ==  "%"  |  c ==  "&"  |  c ==  "$"  |  c ==  "~"  |  c ==  "!"  |  c ==  "#" ) {
          i = Math.round(  i -  1 );
@@ -5038,10 +5385,10 @@ if (QB.halted()) { return; };
 var IsJSReservedWord = null;
 /* implicit variables: */ 
    var found = 0;  /* INTEGER */ var i = 0;  /* INTEGER */ 
-   var ___v3514438 = 0; ___l1925381: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  jsReservedWords))) : ( i >= (QB.func_UBound(  jsReservedWords)));  i+=1) { if (QB.halted()) { return; } ___v3514438++;   if (___v3514438 % 100 == 0) { await QB.autoLimit(); }
+   var ___v4240639 = 0; ___l3500128: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  jsReservedWords))) : ( i >= (QB.func_UBound(  jsReservedWords)));  i+=1) { if (QB.halted()) { return; } ___v4240639++;   if (___v4240639 % 100 == 0) { await QB.autoLimit(); }
       if (QB.arrayValue(jsReservedWords, [ i]).value  ==   vname) {
          found = Math.round(  True );
-         break ___l1925381;
+         break ___l3500128;
       }
    } 
    IsJSReservedWord =  found;
@@ -5095,7 +5442,7 @@ var Join = null;
    }
    var s = '';  /* STRING */ 
    var i = 0;  /* INTEGER */ 
-   var ___v4860913 = 0; ___l9759841: for ( i=  startIndex; (1 > 0) ? ( i <=  endIndex) : ( i >=  endIndex);  i+=1) { if (QB.halted()) { return; } ___v4860913++;   if (___v4860913 % 100 == 0) { await QB.autoLimit(); }
+   var ___v8254626 = 0; ___l2479922: for ( i=  startIndex; (1 > 0) ? ( i <=  endIndex) : ( i >=  endIndex);  i+=1) { if (QB.halted()) { return; } ___v8254626++;   if (___v8254626 % 100 == 0) { await QB.autoLimit(); }
       s =  s + QB.arrayValue(parts, [ i]).value;
       if ( i !=  (QB.func_UBound(  parts)) ) {
          s =  s +  delimiter;
@@ -5114,7 +5461,7 @@ var GetMapKeys = null;
    size = Math.round( (QB.func_UBound(  keys))  -  2 );
    var results = QB.initArray([{l:0,u: size}], '');  /* STRING */ 
    var i = 0;  /* INTEGER */ 
-   var ___v8026550 = 0; ___l7420856: for ( i=  3; (1 > 0) ? ( i <= (QB.func_UBound(  keys))) : ( i >= (QB.func_UBound(  keys)));  i+=1) { if (QB.halted()) { return; } ___v8026550++;   if (___v8026550 % 100 == 0) { await QB.autoLimit(); }
+   var ___v5291161 = 0; ___l3827851: for ( i=  3; (1 > 0) ? ( i <= (QB.func_UBound(  keys))) : ( i >= (QB.func_UBound(  keys)));  i+=1) { if (QB.halted()) { return; } ___v5291161++;   if (___v5291161 % 100 == 0) { await QB.autoLimit(); }
       QB.arrayValue(results, [ i - 2]).value = QB.arrayValue(keys, [ i]).value;
    } 
    GetMapKeys =  results;
@@ -5136,7 +5483,7 @@ var MethodJS = null;
    var i = 0;  /* INTEGER */ 
    var c = '';  /* STRING */ 
    var a = 0;  /* INTEGER */ 
-   var ___v943555 = 0; ___l5727899: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  m.name))) : ( i >= (QB.func_Len(  m.name)));  i+=1) { if (QB.halted()) { return; } ___v943555++;   if (___v943555 % 100 == 0) { await QB.autoLimit(); }
+   var ___v1815773 = 0; ___l5727280: for ( i=  1; (1 > 0) ? ( i <= (QB.func_Len(  m.name))) : ( i >= (QB.func_Len(  m.name)));  i+=1) { if (QB.halted()) { return; } ___v1815773++;   if (___v1815773 % 100 == 0) { await QB.autoLimit(); }
       c = (QB.func_Mid(  m.name,    i,    1));
       a = Math.round( (QB.func_Asc(  c)) );
       if ( a ==   46) {
@@ -5165,7 +5512,7 @@ var GXMethodJS = null;
    var i = 0;  /* INTEGER */ 
    var c = '';  /* STRING */ 
    var a = 0;  /* INTEGER */ 
-   var ___v2033024 = 0; ___l9712480: for ( i=  startIdx +  1; (1 > 0) ? ( i <= (QB.func_Len(  mname))) : ( i >= (QB.func_Len(  mname)));  i+=1) { if (QB.halted()) { return; } ___v2033024++;   if (___v2033024 % 100 == 0) { await QB.autoLimit(); }
+   var ___v4299485 = 0; ___l5734744: for ( i=  startIdx +  1; (1 > 0) ? ( i <= (QB.func_Len(  mname))) : ( i >= (QB.func_Len(  mname)));  i+=1) { if (QB.halted()) { return; } ___v4299485++;   if (___v4299485 % 100 == 0) { await QB.autoLimit(); }
       c = (QB.func_Mid(  mname,    i,    1));
       a = Math.round( (QB.func_Asc(  c)) );
       if (( a >=  65 &  a <=  90)  | ( a >=  97 &  a <=  122)  | ( a >=  48 &  a <=  57)  |  a ==   95 |  a ==   46) {

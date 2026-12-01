@@ -80,7 +80,7 @@ Sub Echo (msg As String)
     $End If
 End Sub
 
-Function EscapeHtml (text As String)
+Function EscapeHtml (ByVal text As String)
     text = String.Replace(text, "&", "&amp;")
     text = String.Replace(text, "<", "&lt;")
     text = String.Replace(text, ">", "&gt;")
