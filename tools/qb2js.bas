@@ -489,6 +489,12 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         End If
     Next i
 
+    If gotoMode Then
+        AddJSLine 0, "var __qbjs_fi = 0;"
+        AddJSLine 0, "var __qbjs_labels = {};"
+        AddJSLine 0, "var __qbjs_funcs = [];"
+    End If
+
     jsMode = False
     For i = firstLine To lastLine
         indent = 0
@@ -551,9 +557,23 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         Else
             CheckParen lines(i).text, i
 
+            If Left$(first, 3) = "$$$" Then
+                If gotoMode Then
+                    AddJSLine i, "__qbjs_labels['" + Mid$(first, 4) + "'] = __qbjs_funcs.length;"
+                    Continue
+                End If
+            End If
+
             If first <> "CASE" AndAlso first <> "END" AndAlso containers(cindex).type = "SELECT" Then AddError i, "Expected CASE expression: " + first
 
-            If first = "CONST" Then
+            If gotoMode AndAlso first = "GOTO" Then
+                If UBound(parts) <> 2 Then
+                    AddError i, "Syntax Error, Expected: 'GOTO [label or line number]"
+                Else
+                    js = "__qbjs_fi = __qbjs_labels['" + UCase$(parts(2)) + "'] - 1;"
+                End If
+
+            ElseIf first = "CONST" Then
                 ReDim As String constParts(0)
                 Dim As Integer constCount
                 constCount = ListSplit(Join(parts(), 2, -1, " "), constParts())
@@ -1020,7 +1040,10 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
             End If
 
             If (indent < 0) Then totalIndent = totalIndent + indent
-            If js <> "" Then AddJSLine i, String.PadStart("", (totalIndent + tempIndent) * 3, " ") + js
+            If js <> "" Then
+                If gotoMode AndAlso Left$(js, 2) <> "//" Then js = "__qbjs_funcs.push(async function() { " + js + " });" 
+                AddJSLine i, String.PadStart("", (totalIndent + tempIndent) * 3, " ") + js
+            End If
             If (indent > 0) Then totalIndent = totalIndent + indent
 
         End If
@@ -1031,6 +1054,11 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         AddError containers(cindex).line, containers(cindex).type + " without " + EndPhraseFor(containers(cindex).type)
     End If
 
+    If gotoMode Then
+        AddJSLine 0, "for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) { await QB.autoLimit(); if (QB.halted()) { return; }"
+        AddJSLine 0, "  await __qbjs_funcs[__qbjs_fi]();"
+        AddJSLine 0, "}"
+    End If
 End Sub
 
 Function GetParenDepth (text As String)
@@ -3308,6 +3336,7 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
             ReDim _Preserve As Label dataLabels(index)
             dataLabels(index).text = Left$(UCase$(words(1)), Len(words(1)) - 1)
             dataLabels(index).index = UBound(dataArray)
+            AddLine lineIndex, "$$$" + dataLabels(index).text
             Exit Function
         End If
     End If

@@ -1348,6 +1348,11 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
          break ___l785196;
       }
    } 
+   if ( gotoMode) {
+      await sub_AddJSLine(  0,   "var __qbjs_fi = 0;");
+      await sub_AddJSLine(  0,   "var __qbjs_labels = {};");
+      await sub_AddJSLine(  0,   "var __qbjs_funcs = [];");
+   }
    jsMode = Math.round(  False );
    var ___v2367710 = 0; ___l1962776: for ( i=  firstLine; (1 > 0) ? ( i <=  lastLine) : ( i >=  lastLine);  i+=1) { if (QB.halted()) { return; } ___v2367710++;   if (___v2367710 % 100 == 0) { await QB.autoLimit(); }
       indent = Math.round(  0 );
@@ -1405,10 +1410,22 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
          }
       } else {
          await sub_CheckParen( QB.arrayValue(lines, [ i]).value .text,    i);
+         if ((QB.func_Left(  first,    3))  ==  "$$$" ) {
+            if ( gotoMode) {
+               await sub_AddJSLine(  i,   "__qbjs_labels['"  + (QB.func_Mid(  first,    4))  + "'] = __qbjs_funcs.length;");
+               continue;
+            }
+         }
          if ( first !=  "CASE"  &&  first !=  "END"  && QB.arrayValue(containers, [ cindex]).value .type ==  "SELECT" ) {
             await sub_AddError(  i,   "Expected CASE expression: "  +  first);
          }
-         if ( first ==  "CONST" ) {
+         if ( gotoMode &&  first ==  "GOTO" ) {
+            if ((QB.func_UBound(  parts))  !=   2) {
+               await sub_AddError(  i,   "Syntax Error, Expected: 'GOTO [label or line number]");
+            } else {
+               js = "__qbjs_fi = __qbjs_labels['"  + (QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  + "'] - 1;";
+            }
+         } else if ( first ==  "CONST" ) {
             var constParts = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
             var constCount = 0;  /* INTEGER */ 
             constCount = Math.round( (await func_ListSplit( (await func_Join( parts ,    2,    - 1,   " ")) ,   constParts)) );
@@ -1851,6 +1868,9 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             totalIndent = Math.round(  totalIndent +  indent );
          }
          if ( js !=  "" ) {
+            if ( gotoMode && (QB.func_Left(  js,    2))  !=  "//" ) {
+               js = "__qbjs_funcs.push(async function() { "  +  js + " });";
+            }
             await sub_AddJSLine(  i,   (await String.func_PadStart( "" ,   ( totalIndent +  tempIndent)  *  3,   " "))  +  js);
          }
          if (( indent > 0) ) {
@@ -1860,6 +1880,11 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
    } 
    if ( cindex > 0) {
       await sub_AddError( QB.arrayValue(containers, [ cindex]).value .line,   QB.arrayValue(containers, [ cindex]).value .type + " without "  + (await func_EndPhraseFor( QB.arrayValue(containers, [ cindex]).value .type)));
+   }
+   if ( gotoMode) {
+      await sub_AddJSLine(  0,   "for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) { await QB.autoLimit(); if (QB.halted()) { return; }");
+      await sub_AddJSLine(  0,   "  await __qbjs_funcs[__qbjs_fi]();");
+      await sub_AddJSLine(  0,   "}");
    }
 }
 async function func_GetParenDepth(text/*STRING*/) {
@@ -4143,6 +4168,7 @@ var ReadLine = null;
          QB.resizeArray(dataLabels, [{l:0,u: index}], {text:'',index:0}, true);  /* LABEL */ 
          QB.arrayValue(dataLabels, [ index]).value .text = (QB.func_Left( (QB.func_UCase( QB.arrayValue(words, [ 1]).value)) ,   (QB.func_Len( QB.arrayValue(words, [ 1]).value))  -  1));
          QB.arrayValue(dataLabels, [ index]).value .index = Math.round( (QB.func_UBound(  dataArray)) );
+         await sub_AddLine(  lineIndex,   "$$$"  + QB.arrayValue(dataLabels, [ index]).value .text);
          return ReadLine;
       }
    }
