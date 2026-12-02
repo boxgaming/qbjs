@@ -60,6 +60,19 @@ lang.x = 1
 Dim lang As DotType
 lang.x = 2
 UT.AssertEquals lang.x, 2
+' names assigned in native javascript hold javascript values, so a period
+' after them is a member reference (as in the GXS client's sessions.length)
+$If Javascript Then
+    jsobj = { length: 3, inner: { v: 5 } };
+    var jsdecl = "abcd";
+    if (typeof dotcmp === "number") { }
+$End If
+UT.AssertEquals jsobj.length, 3
+UT.AssertEquals jsobj.inner.v, 5
+UT.AssertEquals jsdecl.length, 4
+' a comparison in javascript is not an assignment, so this is still a variable name
+dotcmp.v = 6
+UT.AssertEquals dotcmp.v, 6
 
 Console.Echo "QB Language - tests completed with no errors* in " + (Sys.TimeInMillis - ts) + " millisecond(s)"
 

@@ -108,6 +108,7 @@ ReDim Shared As Method exportMethods(0)
 ReDim Shared As String dataArray(0)
 ReDim Shared As Label dataLabels(0)
 ReDim Shared As Integer includeOnceMap()
+ReDim Shared As String jsAssignedNames(0)
 Dim Shared As String jsReservedWords(55)
 Dim Shared modLevel As Integer
 Dim Shared As String currentMethod
@@ -420,6 +421,7 @@ Sub ResetDataStructures
     ReDim As Module modules(0)
     ReDim As Method exportMethods(0)
     ReDim As Variable exportConsts(0)
+    ReDim As String jsAssignedNames(0)
     currentMethod = ""
     programMethods = 0
     staticVarLine = 0
@@ -1134,6 +1136,14 @@ Function IsMemberRef (vname As String)
             Exit Function
         End If
     Next i
+    ' Names assigned in native javascript blocks (e.g. r = await fetch(...))
+    ' hold javascript values, so r.status is a member reference.
+    For i = 1 To UBound(jsAssignedNames)
+        If jsAssignedNames(i) = prefix Then
+            IsMemberRef = True
+            Exit Function
+        End If
+    Next i
     ' Javascript reserved words and globals (e.g. arguments.length, QB._domElements).
     ' These are case sensitive so that names like math.x remain regular variables.
     If IsJSReservedWord(prefix) Then IsMemberRef = True
@@ -1143,6 +1153,73 @@ Function IsMemberRef (vname As String)
             IsMemberRef = True
     End Select
 End Function
+
+' Records the names that a line of native javascript ($If Javascript block)
+' assigns to or declares, as in "r = await fetch(url)" or "var s = ...".
+' Those names hold javascript values that BASIC code may then reference
+' (e.g. r.status), so IsMemberRef can tell them apart from variable names
+' that contain periods. Comparisons (==, ===), arrow functions (=>) and
+' property assignments (a.b = ...) are not counted.
+Sub FindJSAssignedNames (jsLine As String)
+    Dim As Integer i, j, k, c, slen, found, isDecl
+    Dim As String word, lastWord, nc, nc2, pc
+    slen = Len(jsLine)
+    i = 1
+    lastWord = ""
+    Do While i <= slen
+        c = Asc(jsLine, i)
+        If (c >= 65 And c <= 90) Or (c >= 97 And c <= 122) Or c = 95 Or c = 36 Then
+            j = i + 1
+            Do While j <= slen
+                c = Asc(jsLine, j)
+                ' (no Not here: it would apply a bitwise not to a boolean)
+                If (c >= 65 And c <= 90) Or (c >= 97 And c <= 122) Or (c >= 48 And c <= 57) Or c = 95 Or c = 36 Then
+                    j = j + 1
+                Else
+                    Exit Do
+                End If
+            Loop
+            word = Mid$(jsLine, i, j - i)
+
+            ' character before the word, skipping spaces
+            pc = ""
+            k = i - 1
+            Do While k > 0
+                If Mid$(jsLine, k, 1) <> " " Then pc = Mid$(jsLine, k, 1): Exit Do
+                k = k - 1
+            Loop
+            ' first two characters after the word, skipping spaces
+            nc = "": nc2 = ""
+            k = j
+            Do While k <= slen
+                If Mid$(jsLine, k, 1) <> " " Then
+                    nc = Mid$(jsLine, k, 1)
+                    nc2 = Mid$(jsLine, k + 1, 1)
+                    Exit Do
+                End If
+                k = k + 1
+            Loop
+
+            isDecl = (lastWord = "var" Or lastWord = "let" Or lastWord = "const")
+            If pc <> "." And (isDecl Or (nc = "=" And nc2 <> "=" And nc2 <> ">")) Then
+                found = False
+                For k = 1 To UBound(jsAssignedNames)
+                    If jsAssignedNames(k) = word Then found = True: Exit For
+                Next k
+                If Not found Then
+                    k = UBound(jsAssignedNames) + 1
+                    ReDim _Preserve jsAssignedNames(k) As String
+                    jsAssignedNames(k) = word
+                End If
+            End If
+            lastWord = word
+            i = j
+        Else
+            If c <> 32 Then lastWord = ""
+            i = i + 1
+        End If
+    Loop
+End Sub
 
 Function BeginPhraseFor$ (endPhrase As String)
     Dim bp As String
@@ -3383,7 +3460,10 @@ Sub FindMethods
             If UCase$(parts(2)) = "JAVASCRIPT" Then rawJS = True
         End If
         If Left$(word, 4) = "$END" And rawJS Then rawJS = False
-        If rawJS Then _Continue
+        If rawJS Then
+            FindJSAssignedNames lines(i).text
+            _Continue
+        End If
 
         If word = "FUNCTION" Or word = "SUB" Then
             ' Find start and end parameters, if present to get argument list
