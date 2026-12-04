@@ -491,9 +491,9 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
     Next i
 
     If gotoMode Then
-        AddJSLine 0, "var __qbjs_fi = 0;"
-        AddJSLine 0, "var __qbjs_labels = {};"
-        AddJSLine 0, "var __qbjs_funcs = [];"
+        AddJSLine 0, "   var __qbjs_fi = 0;"
+        AddJSLine 0, "   var __qbjs_labels = {};"
+        AddJSLine 0, "   var __qbjs_funcs = [];"
     End If
 
     jsMode = False
@@ -559,10 +559,13 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
             CheckParen lines(i).text, i
 
             If Left$(first, 3) = "$$$" Then
+                Dim lbl As String
+                lbl = Mid$(first, 4)
+                AddJSLine i, "// " + lbl + ":"
                 If gotoMode Then
-                    AddJSLine i, "__qbjs_labels['" + Mid$(first, 4) + "'] = __qbjs_funcs.length;"
-                    Continue
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + lbl + "'] = __qbjs_funcs.length;"
                 End If
+                Continue
             End If
 
             If first <> "CASE" AndAlso first <> "END" AndAlso containers(cindex).type = "SELECT" Then AddError i, "Expected CASE expression: " + first
@@ -572,7 +575,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 AddWarning i, "Line number detected"
                 If gotoMode Then
                     ' register the line number as a label
-                    AddJSLine i, "__qbjs_labels['" + first + "'] = __qbjs_funcs.length;"
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + first + "'] = __qbjs_funcs.length;"
                 End If
                 ' discard the line number
                 Dim l2 As Object: l2 = JSArray.Create(parts)
@@ -773,10 +776,10 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 If Not thenFound Then AddError i, "ELSEIF statement missing THEN"
 
                 If gotoMode Then
-                    AddJSLine i, "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1; });"
-                    AddJSLine i, "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1; });"
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
                     containers(cindex).clabel = GenJSLabel
-                    AddJSLine i, "__qbjs_funcs.push(async function() { if (!(" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).clabel + "'] - 1; } });"
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_funcs.push(async function() { if (!(" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).clabel + "'] - 1; } });"
                 Else
                     js = "} else if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
                 End If
@@ -785,7 +788,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
             ElseIf first = "ELSE" Then
                 If gotoMode Then
                     js = "__qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1;"
-                    AddJSLine i, "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length + 1;"
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length + 1;"
                     containers(cindex).clabel = GenJSLabel
                 Else
                     js = "} else {"
@@ -821,8 +824,8 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 ElseIf UBound(parts) = 1 And first = "ENDIF" Then
                     If CheckBlockEnd(containers(), cindex, "ENDIF", i) Then
                         If gotoMode Then
-                            AddJSLine i, "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
-                            AddJSLine i, "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                            AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
+                            AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
                         Else
                             js = js + "}"
                         End If
@@ -834,7 +837,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     If second = "IF" Then
                         If CheckBlockEnd(containers(), cindex, "END IF", i) Then
                             If gotoMode Then
-                                AddJSLine i, "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                                AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
                             Else
                                 js = js + "}"
                             End If
@@ -1098,9 +1101,10 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
     End If
 
     If gotoMode Then
-        AddJSLine 0, "for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) { await QB.autoLimit(); if (QB.halted()) { return; }"
-        AddJSLine 0, "  await __qbjs_funcs[__qbjs_fi]();"
-        AddJSLine 0, "}"
+        AddJSLine 0, "   for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) {"
+        AddJSLine 0, "      await QB.autoLimit(); if (QB.halted()) { return; }"
+        AddJSLine 0, "      await __qbjs_funcs[__qbjs_fi]();"
+        AddJSLine 0, "   }"
     End If
 End Sub
 

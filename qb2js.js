@@ -1350,9 +1350,9 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
       }
    } 
    if ( gotoMode) {
-      await sub_AddJSLine(  0,   "var __qbjs_fi = 0;");
-      await sub_AddJSLine(  0,   "var __qbjs_labels = {};");
-      await sub_AddJSLine(  0,   "var __qbjs_funcs = [];");
+      await sub_AddJSLine(  0,   "   var __qbjs_fi = 0;");
+      await sub_AddJSLine(  0,   "   var __qbjs_labels = {};");
+      await sub_AddJSLine(  0,   "   var __qbjs_funcs = [];");
    }
    jsMode = Math.round(  False );
    var ___v0000000047 = 0; ___l0000000046: for ( i=  firstLine; (1 > 0) ? ( i <=  lastLine) : ( i >=  lastLine);  i+=1) { if (QB.halted()) { return; } ___v0000000047++;   if (___v0000000047 % 100 == 0) { await QB.autoLimit(); }
@@ -1412,10 +1412,13 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
       } else {
          await sub_CheckParen( QB.arrayValue(lines, [ i]).value .text,    i);
          if ((QB.func_Left(  first,    3))  ==  "$$$" ) {
+            var lbl = '';  /* STRING */ 
+            lbl = (QB.func_Mid(  first,    4));
+            await sub_AddJSLine(  i,   "// "  +  lbl + ":");
             if ( gotoMode) {
-               await sub_AddJSLine(  i,   "__qbjs_labels['"  + (QB.func_Mid(  first,    4))  + "'] = __qbjs_funcs.length;");
-               continue;
+               await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  +  lbl + "'] = __qbjs_funcs.length;");
             }
+            continue;
          }
          if ( first !=  "CASE"  &&  first !=  "END"  && QB.arrayValue(containers, [ cindex]).value .type ==  "SELECT" ) {
             await sub_AddError(  i,   "Expected CASE expression: "  +  first);
@@ -1423,7 +1426,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
          if ((await Sys.func_Call(  Number.isInteger, undefined,    + first)) ) {
             await sub_AddWarning(  i,   "Line number detected");
             if ( gotoMode) {
-               await sub_AddJSLine(  i,   "__qbjs_labels['"  +  first + "'] = __qbjs_funcs.length;");
+               await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  +  first + "'] = __qbjs_funcs.length;");
             }
             var l2 = {};  /* OBJECT */ 
             l2 = (await JSArray.func_Create(  parts));
@@ -1621,10 +1624,10 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                await sub_AddError(  i,   "ELSEIF statement missing THEN");
             }
             if ( gotoMode) {
-               await sub_AddJSLine(  i,   "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] - 1; });");
-               await sub_AddJSLine(  i,   "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .clabel + "'] = __qbjs_funcs.length;");
+               await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] - 1; });");
+               await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .clabel + "'] = __qbjs_funcs.length;");
                QB.arrayValue(containers, [ cindex]).value .clabel = await func_GenJSLabel();
-               await sub_AddJSLine(  i,   "__qbjs_funcs.push(async function() { if (!("  + (await func_ConvertExpression( (await func_Join( parts ,    2,    thenIndex -  1,   " ")) ,    i))  + ")) { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .clabel + "'] - 1; } });");
+               await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_funcs.push(async function() { if (!("  + (await func_ConvertExpression( (await func_Join( parts ,    2,    thenIndex -  1,   " ")) ,    i))  + ")) { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .clabel + "'] - 1; } });");
             } else {
                js = "} else if ("  + (await func_ConvertExpression( (await func_Join( parts ,    2,    thenIndex -  1,   " ")) ,    i))  + ") {";
             }
@@ -1632,7 +1635,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
          } else if ( first ==  "ELSE" ) {
             if ( gotoMode) {
                js = "__qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] - 1;";
-               await sub_AddJSLine(  i,   "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .clabel + "'] = __qbjs_funcs.length + 1;");
+               await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .clabel + "'] = __qbjs_funcs.length + 1;");
                QB.arrayValue(containers, [ cindex]).value .clabel = await func_GenJSLabel();
             } else {
                js = "} else {";
@@ -1666,8 +1669,8 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             } else if ((QB.func_UBound(  parts))  ==   1 &  first ==  "ENDIF" ) {
                if ((await func_CheckBlockEnd( containers ,    cindex,   "ENDIF" ,    i)) ) {
                   if ( gotoMode) {
-                     await sub_AddJSLine(  i,   "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .clabel + "'] = __qbjs_funcs.length;");
-                     await sub_AddJSLine(  i,   "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] = __qbjs_funcs.length;");
+                     await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .clabel + "'] = __qbjs_funcs.length;");
+                     await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] = __qbjs_funcs.length;");
                   } else {
                      js =  js + "}";
                   }
@@ -1679,7 +1682,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                if ( second ==  "IF" ) {
                   if ((await func_CheckBlockEnd( containers ,    cindex,   "END IF" ,    i)) ) {
                      if ( gotoMode) {
-                        await sub_AddJSLine(  i,   "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] = __qbjs_funcs.length;");
+                        await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] = __qbjs_funcs.length;");
                      } else {
                         js =  js + "}";
                      }
@@ -1923,9 +1926,10 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
       await sub_AddError( QB.arrayValue(containers, [ cindex]).value .line,   QB.arrayValue(containers, [ cindex]).value .type + " without "  + (await func_EndPhraseFor( QB.arrayValue(containers, [ cindex]).value .type)));
    }
    if ( gotoMode) {
-      await sub_AddJSLine(  0,   "for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) { await QB.autoLimit(); if (QB.halted()) { return; }");
-      await sub_AddJSLine(  0,   "  await __qbjs_funcs[__qbjs_fi]();");
-      await sub_AddJSLine(  0,   "}");
+      await sub_AddJSLine(  0,   "   for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) {");
+      await sub_AddJSLine(  0,   "      await QB.autoLimit(); if (QB.halted()) { return; }");
+      await sub_AddJSLine(  0,   "      await __qbjs_funcs[__qbjs_fi]();");
+      await sub_AddJSLine(  0,   "   }");
    }
 }
 async function func_GetParenDepth(text/*STRING*/) {
