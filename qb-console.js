@@ -322,6 +322,11 @@ function _QB() {
         return String(value);
     }
 
+    function func_Space(ccount) {
+        ccount = _assertNumber(ccount);
+        return QB.func_String(ccount, " ");
+    }
+
     function func_String(ccount, s) {
         ccount = _assertNumber(ccount, 1);
         _assertParam(s, 2);
@@ -381,6 +386,7 @@ function _QB() {
         func__Round: func__Round,
         func_Rnd: func_Rnd,
         func_RTrim: func_RTrim,
+        func_Space: func_Space,
         func_Str: func_Str,
         func_String: func_String,
         func__Trim: func__Trim,

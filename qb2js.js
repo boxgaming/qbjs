@@ -956,7 +956,7 @@ var OBJ = await __qblib_lib_lang_object_bas();
 var JSArray = await __qblib_lib_lang_array_bas();
 var String = await __qblib_lib_lang_string_bas();
 /* global constants: */ const FILE  =    1; const   TEXT  =    2; const MWARNING  =    0; const   MERROR  =    1; const False  =    0; const True  =   ~ False; const LF  =   (QB.func_Chr(  10)); const CR  =   (QB.func_Chr(  13)); const CRLF  =    CR +  LF; const PrintDataTypes  =    True; const PrintLineMapping  =    False; const PrintTokenizedLine  =    False; 
-/* shared variables: */ var moduleMap = QB.initArray([0], {name:'',path:'',source:'',exportMethods:{},exportConsts:{},imports:{},processed:0}); var modules = QB.initArray([0], {name:'',path:'',source:'',exportMethods:{},exportConsts:{},imports:{},processed:0}); var lines = QB.initArray([0], {line:0,text:'',mtype:0,moduleId:0,module:0}); var jsLines = QB.initArray([0], {line:0,text:'',mtype:0,moduleId:0,module:0}); var methods = QB.initArray([0], {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0}); var localMethods = QB.initArray([0], {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0}); var types = QB.initArray([0], {line:0,name:'',argc:0,args:''}); var typeVars = QB.initArray([0], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}); var globalVars = QB.initArray([0], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}); var localVars = QB.initArray([0], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}); var warnings = QB.initArray([0], {line:0,text:'',mtype:0,moduleId:0,module:0}); var importLines = QB.initArray([0], ''); var exportLines = QB.initArray([0], ''); var exportConsts = QB.initArray([0], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}); var exportMethods = QB.initArray([0], {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0}); var dataArray = QB.initArray([0], ''); var dataLabels = QB.initArray([0], {text:'',index:0}); var includeOnceMap = QB.initArray([0], 0); var jsReservedWords = QB.initArray([0], ''); var modLevel = 0; var currentMethod = ''; var activeModule = {name:'',path:'',source:'',exportMethods:{},exportConsts:{},imports:{},processed:0}; var currentModule = ''; var currentModuleId = 0; var programMethods = 0; var constVarLine = 0; var sharedVarLine = 0; var staticVarLine = 0; var implicitVarLine = 0; var condWords = QB.initArray([0], ''); var forceSelfConvert = 0; var optionExplicit = 0; var optionExplicitArray = 0; 
+/* shared variables: */ var moduleMap = QB.initArray([0], {name:'',path:'',source:'',exportMethods:{},exportConsts:{},imports:{},processed:0}); var modules = QB.initArray([0], {name:'',path:'',source:'',exportMethods:{},exportConsts:{},imports:{},processed:0}); var lines = QB.initArray([0], {line:0,text:'',mtype:0,moduleId:0,module:0}); var jsLines = QB.initArray([0], {line:0,text:'',mtype:0,moduleId:0,module:0}); var methods = QB.initArray([0], {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0}); var localMethods = QB.initArray([0], {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0}); var types = QB.initArray([0], {line:0,name:'',argc:0,args:''}); var typeVars = QB.initArray([0], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}); var globalVars = QB.initArray([0], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}); var localVars = QB.initArray([0], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}); var warnings = QB.initArray([0], {line:0,text:'',mtype:0,moduleId:0,module:0}); var importLines = QB.initArray([0], ''); var exportLines = QB.initArray([0], ''); var exportConsts = QB.initArray([0], {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0}); var exportMethods = QB.initArray([0], {line:0,lastLine:0,type:'',returnType:'',name:'',uname:'',argc:0,args:'',jsname:'',sync:0,builtin:0,dynamic:0}); var dataArray = QB.initArray([0], ''); var dataLabels = QB.initArray([0], {text:'',index:0}); var includeOnceMap = QB.initArray([0], 0); var jsReservedWords = QB.initArray([0], ''); var modLevel = 0; var currentMethod = ''; var activeModule = {name:'',path:'',source:'',exportMethods:{},exportConsts:{},imports:{},processed:0}; var currentModule = ''; var currentModuleId = 0; var programMethods = 0; var constVarLine = 0; var sharedVarLine = 0; var staticVarLine = 0; var implicitVarLine = 0; var condWords = QB.initArray([0], ''); var forceSelfConvert = 0; var optionExplicit = 0; var optionExplicitArray = 0; var gotoMode = 0; 
 /* static method variables: */ var $GenJSName__i = 0;  /* INTEGER */ 
 async function main() {
 
@@ -994,6 +994,7 @@ async function main() {
    forceSelfConvert = 0;  /* INTEGER */ 
    optionExplicit = 0;  /* INTEGER */ 
    optionExplicitArray = 0;  /* INTEGER */ 
+   gotoMode = 0;  /* INTEGER */ 
 /* implicit variables: */ 
 } await main();
 
@@ -1330,7 +1331,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
    var ctype = '';  /* STRING */ 
    await sub_AddJSLine(  firstLine,   "/* implicit variables: */ ");
    implicitVarLine = Math.round( (QB.func_UBound(  jsLines)) );
-   var gotoMode = 0;  /* INTEGER */ 
+   gotoMode = Math.round(  False );
    var m = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
    var ___v0000000045 = 0; ___l0000000044: for ( i=  firstLine; (1 > 0) ? ( i <=  lastLine) : ( i >=  lastLine);  i+=1) { if (QB.halted()) { return; } ___v0000000045++;   if (___v0000000045 % 100 == 0) { await QB.autoLimit(); }
       if ( jsMode) {
@@ -1345,7 +1346,6 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
       m = (await String.func_Match( QB.arrayValue(lines, [ i]).value .text,   (QB.func_Chr(  34))  + "(?:[^"  + (QB.func_Chr(  34))  + "\\\\]|\\\\.)*"  + (QB.func_Chr(  34))  + "|(\\b(?i:goto|gosub)[ \\t])" ,    1));
       if ((QB.func_UBound(  m)) ) {
          gotoMode = Math.round(  True );
-         await sub_AddWarning(  i,   "GOTO MODE! : "  + QB.arrayValue(lines, [ i]).value .text);
          break ___l0000000044;
       }
    } 
@@ -1584,11 +1584,20 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             QB.arrayValue(containers, [ cindex]).value .label = await func_GenJSLabel();
             QB.arrayValue(containers, [ cindex]).value .line = Math.round(  i );
             loopIndex = await func_GenJSVar();
-            js = "var "  +  loopIndex + " = 0; "  + QB.arrayValue(containers, [ cindex]).value .label + ":";
-            js =  js + " for ("  +  fvar + "="  +  sval + "; ("  +  fstep + " > 0) ? ("  +  fvar + " <= "  +  uval + ") : ("  +  fvar + " >= "  +  uval + "); "  +  fvar + "+="  +  fstep + ") {";
-            js =  js + " if (QB.halted()) { return; } ";
-            js =  js +  loopIndex + "++; ";
-            js =  js + "  if ("  +  loopIndex + " % 100 == 0) { await QB.autoLimit(); }";
+            if ( gotoMode) {
+               var indentstr = '';  /* STRING */ 
+               indentstr = (QB.func_Space( ( totalIndent +  tempIndent)  *  3));
+               await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { "  +  fvar + " = "  +  sval + "; });");
+               await sub_AddJSLine(  i,    indentstr + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + ":START"  + "'] = __qbjs_funcs.length;");
+               await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { if (!(("  +  fstep + " > 0) ? ("  +  fvar + " <= "  +  uval + ") : ("  +  fvar + " >= "  +  uval + "))) { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + ":END'] - 1; }});");
+               QB.arrayValue(containers, [ cindex]).value .iterator =  fvar + "+="  +  fstep;;
+            } else {
+               js = "var "  +  loopIndex + " = 0; "  + QB.arrayValue(containers, [ cindex]).value .label + ":";
+               js =  js + " for ("  +  fvar + "="  +  sval + "; ("  +  fstep + " > 0) ? ("  +  fvar + " <= "  +  uval + ") : ("  +  fvar + " >= "  +  uval + "); "  +  fvar + "+="  +  fstep + ") {";
+               js =  js + " if (QB.halted()) { return; } ";
+               js =  js +  loopIndex + "++; ";
+               js =  js + "  if ("  +  loopIndex + " % 100 == 0) { await QB.autoLimit(); }";
+            }
             indent = Math.round(  1 );
          } else if ( first ==  "IF" ) {
             cindex = Math.round(  cindex +  1 );
@@ -1642,6 +1651,8 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             }
             tempIndent = Math.round(  - 1 );
          } else if ( first ==  "NEXT" ) {
+            var indentstr = '';  /* STRING */ 
+            indentstr = (QB.func_Space( ( totalIndent +  tempIndent)  *  3));
             if ( c > 1) {
                var nparts = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
                var npcount = 0;  /* INTEGER */ 
@@ -1649,7 +1660,13 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                npcount = Math.round( (await func_ListSplit( (await func_Join( parts ,    2,    - 1,   " ")) ,   nparts)) );
                var ___v0000000061 = 0; ___l0000000060: for ( npi=  1; (1 > 0) ? ( npi <=  npcount) : ( npi >=  npcount);  npi+=1) { if (QB.halted()) { return; } ___v0000000061++;   if (___v0000000061 % 100 == 0) { await QB.autoLimit(); }
                   if ((await func_CheckBlockEnd( containers ,    cindex,    first,    i)) ) {
-                     js =  js + "} ";
+                     if ( gotoMode) {
+                        await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { "  + QB.arrayValue(containers, [ cindex]).value .iterator + "; })");
+                        await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + ":START'] - 1; });");
+                        await sub_AddJSLine(  i,    indentstr + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + ":END'] = __qbjs_funcs.length;");
+                     } else {
+                        js =  js + "} ";
+                     }
                      indent = Math.round(  - 1 );
                      cindex = Math.round(  cindex -  1 );
                   } else {
@@ -1658,7 +1675,13 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                } 
             } else {
                if ((await func_CheckBlockEnd( containers ,    cindex,    first,    i)) ) {
-                  js =  js + "}";
+                  if ( gotoMode) {
+                     await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { "  + QB.arrayValue(containers, [ cindex]).value .iterator + "; })");
+                     await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + ":START'] - 1; });");
+                     await sub_AddJSLine(  i,    indentstr + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + ":END'] = __qbjs_funcs.length;");
+                  } else {
+                     js =  js + "}";
+                  }
                   indent = Math.round(  - 1 );
                   cindex = Math.round(  cindex -  1 );
                }
@@ -1931,6 +1954,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
       await sub_AddJSLine(  0,   "      await __qbjs_funcs[__qbjs_fi]();");
       await sub_AddJSLine(  0,   "   }");
    }
+   gotoMode = Math.round(  False );
 }
 async function func_GetParenDepth(text/*STRING*/) {
 if (QB.halted()) { return; }; 
@@ -3245,7 +3269,11 @@ var DeclareVar = null;
             arraySize = "";
             bvar.name =  vname;
          }
-         js = (await func_RegisterVar(  bvar,    js,    isGlobal,    isStatic,    bPreserve,    arraySize,    lineNumber));
+         if ( gotoMode && ~ isGlobal && ~ isStatic) {
+            await sub_RegisterImplicitVar(  bvar.name,    bvar.typeName,    arraySize,    lineNumber);
+         } else {
+            js = (await func_RegisterVar(  bvar,    js,    isGlobal,    isStatic,    bPreserve,    arraySize,    lineNumber));
+         }
       } 
    } else {
       var vpartcount = 0;  /* INTEGER */ 
@@ -3281,7 +3309,11 @@ var DeclareVar = null;
             bvar.isArray = Math.round(  False );
             arraySize = "";
          }
-         js = (await func_RegisterVar(  bvar,    js,    isGlobal,    isStatic,    bPreserve,    arraySize,    lineNumber));
+         if ( gotoMode && ~ isGlobal && ~ isStatic) {
+            await sub_RegisterImplicitVar(  bvar.name,    bvar.type,    arraySize,    lineNumber);
+         } else {
+            js = (await func_RegisterVar(  bvar,    js,    isGlobal,    isStatic,    bPreserve,    arraySize,    lineNumber));
+         }
       } 
    }
    if ( isStatic) {
