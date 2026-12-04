@@ -1352,6 +1352,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
    if ( gotoMode) {
       await sub_AddJSLine(  0,   "   var __qbjs_fi = 0;");
       await sub_AddJSLine(  0,   "   var __qbjs_labels = {};");
+      await sub_AddJSLine(  0,   "   var __qbjs_stack = [];");
       await sub_AddJSLine(  0,   "   var __qbjs_funcs = [];");
    }
    jsMode = Math.round(  False );
@@ -1441,6 +1442,17 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             } else {
                js = "__qbjs_fi = __qbjs_labels['"  + (QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  + "'] - 1;";
             }
+         } else if ( gotoMode &&  first ==  "GOSUB" ) {
+            if ((QB.func_UBound(  parts))  !=   2) {
+               await sub_AddError(  i,   "Syntax Error, Expected: 'GOSUB [label or line number]");
+            } else {
+               var indentstr = '';  /* STRING */ 
+               indentstr = (QB.func_Space( ( totalIndent +  tempIndent)  *  3));
+               await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { console.log(__qbjs_fi); __qbjs_stack.push(__qbjs_fi + 1); });");
+               await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['"  + (QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  + "'] - 1; });");
+            }
+         } else if ( gotoMode &&  first ==  "RETURN" ) {
+            js = "__qbjs_fi = __qbjs_stack.pop();";
          } else if ( first ==  "CONST" ) {
             var constParts = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
             var constCount = 0;  /* INTEGER */ 

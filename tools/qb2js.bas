@@ -494,6 +494,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
     If gotoMode Then
         AddJSLine 0, "   var __qbjs_fi = 0;"
         AddJSLine 0, "   var __qbjs_labels = {};"
+        AddJSLine 0, "   var __qbjs_stack = [];"
         AddJSLine 0, "   var __qbjs_funcs = [];"
     End If
 
@@ -592,6 +593,19 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 Else
                     js = "__qbjs_fi = __qbjs_labels['" + UCase$(parts(2)) + "'] - 1;"
                 End If
+            
+            ElseIf gotoMode AndAlso first = "GOSUB" Then
+                If UBound(parts) <> 2 Then
+                    AddError i, "Syntax Error, Expected: 'GOSUB [label or line number]"
+                Else
+                    Dim indentstr As String
+                    indentstr = Space$((totalIndent + tempIndent) * 3)
+                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { console.log(__qbjs_fi); __qbjs_stack.push(__qbjs_fi + 1); });"
+                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + UCase$(parts(2)) + "'] - 1; });"
+                End If
+            
+            ElseIf gotoMode AndAlso first = "RETURN" Then
+                js = "__qbjs_fi = __qbjs_stack.pop();"
 
             ElseIf first = "CONST" Then
                 ReDim As String constParts(0)
