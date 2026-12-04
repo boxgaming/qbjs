@@ -112,6 +112,10 @@ function _QB() {
         return value;
     }
 
+    function toBoolean (value) {
+        return value ? -1 : 0;
+    }
+
     function halt() {
         /*_haltedFlag = true;
         _runningFlag = false;
@@ -358,6 +362,7 @@ function _QB() {
         autoLimit: autoLimit,
         halt: halt,
         halted: halted,
+        toBoolean: toBoolean,
         vfs: function() { return _vfs; },
         func_Abs: func_Abs,
         func_Asc: func_Asc,

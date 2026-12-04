@@ -1,3 +1,4 @@
+Import Sys From "lib/lang/system.bas"
 Import FS From "lib/io/fs.bas"
 Import OBJ From "lib/lang/object.bas"
 Import JSArray From "lib/lang/array.bas"
@@ -566,6 +567,21 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
 
             If first <> "CASE" AndAlso first <> "END" AndAlso containers(cindex).type = "SELECT" Then AddError i, "Expected CASE expression: " + first
 
+            ' determine if this line starts with a line number
+            If Sys.Call(Number.isInteger, , +first) Then
+                AddWarning i, "Line number detected"
+                If gotoMode Then
+                    ' register the line number as a label
+                    AddJSLine i, "__qbjs_labels['" + first + "'] = __qbjs_funcs.length;"
+                End If
+                ' discard the line number
+                Dim l2 As Object: l2 = JSArray.Create(parts)
+                Dim discard As String: discard = JSArray.Shift(l2)
+                'c = SLSplit(Join(parts(), 2, -1, " "), parts(), True)
+                parts = JSArray.ToQBArray(l2)
+                first = UCase$(parts(1))
+            End If
+
             If gotoMode AndAlso first = "GOTO" Then
                 If UBound(parts) <> 2 Then
                     AddError i, "Syntax Error, Expected: 'GOTO [label or line number]"
@@ -739,7 +755,13 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 Next thenIndex
                 If Not thenFound Then AddError i, "IF statement missing THEN"
 
-                js = "if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
+                If gotoMode Then
+                    containers(cindex).label = GenJSLabel
+                    containers(cindex).clabel = GenJSLabel
+                    js = "if (!(" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).clabel + "'] - 1; }"
+                Else
+                    js = "if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
+                End If
                 indent = 1
 
             ElseIf first = "ELSEIF" Then
@@ -750,12 +772,24 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
 
                 If Not thenFound Then AddError i, "ELSEIF statement missing THEN"
 
-                'js = "} else if (" + ConvertExpression(Join(parts(), 2, UBound(parts) - 1, " "), i) + ") {"
-                js = "} else if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
+                If gotoMode Then
+                    AddJSLine i, "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1; });"
+                    AddJSLine i, "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
+                    containers(cindex).clabel = GenJSLabel
+                    AddJSLine i, "__qbjs_funcs.push(async function() { if (!(" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).clabel + "'] - 1; } });"
+                Else
+                    js = "} else if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
+                End If
                 tempIndent = -1
 
             ElseIf first = "ELSE" Then
-                js = "} else {"
+                If gotoMode Then
+                    js = "__qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1;"
+                    AddJSLine i, "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length + 1;"
+                    containers(cindex).clabel = GenJSLabel
+                Else
+                    js = "} else {"
+                End If
                 tempIndent = -1
 
             ElseIf first = "NEXT" Then
@@ -786,7 +820,12 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     js = "QB.halt(); return;"
                 ElseIf UBound(parts) = 1 And first = "ENDIF" Then
                     If CheckBlockEnd(containers(), cindex, "ENDIF", i) Then
-                        js = js + "}"
+                        If gotoMode Then
+                            AddJSLine i, "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
+                            AddJSLine i, "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                        Else
+                            js = js + "}"
+                        End If
                         indent = -1
                         cindex = cindex - 1
                     End If
@@ -794,7 +833,11 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     second = UCase$(parts(2))
                     If second = "IF" Then
                         If CheckBlockEnd(containers(), cindex, "END IF", i) Then
-                            js = js + "}"
+                            If gotoMode Then
+                                AddJSLine i, "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                            Else
+                                js = js + "}"
+                            End If
                             indent = -1
                             cindex = cindex - 1
                         End If
@@ -2172,7 +2215,13 @@ Function GenJSLabel$
 End Function
 
 Function GenJSName$
-    GenJSName$ = String.Trim(Str$(_Round(Rnd * 10000000)))
+    Static i As Integer
+    If i < 1 Then i = 1
+    'Dim As Integer i
+    'While i <=0: i = _Round(Rnd * 10000000): Wend
+    'GenJSName$ = String.Trim(Str$(_Round(Rnd * 10000000)))
+    GenJSName$ = String.PadStart(i, 10, "0")
+    i = i + 1
 End Function
 
 Function FindParamChar (s As String, ch As String)
