@@ -753,7 +753,6 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).label = GenJSLabel
                 containers(cindex).line = i
 
-                loopIndex = GenJSVar
                 If gotoMode Then
                     Dim indentstr As String
                     indentstr = Space$((totalIndent + tempIndent) * 3)
@@ -762,6 +761,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!((" + fstep + " > 0) ? (" + fvar + " <= " + uval + ") : (" + fvar + " >= " + uval + "))) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
                     containers(cindex).iterator = fvar + "+=" + fstep;
                 Else
+                    loopIndex = GenJSVar
                     js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
                     js = js + " for (" + fvar + "=" + sval + "; (" + fstep + " > 0) ? (" + fvar + " <= " + uval + ") : (" + fvar + " >= " + uval + "); " + fvar + "+=" + fstep + ") {"
                     js = js + " if (QB.halted()) { return; } "
@@ -863,7 +863,6 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 ElseIf UBound(parts) = 1 And first = "ENDIF" Then
                     If CheckBlockEnd(containers(), cindex, "ENDIF", i) Then
                         If gotoMode Then
-                            AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
                             AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
                         Else
                             js = js + "}"
@@ -950,18 +949,34 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).type = "WHILE"
                 containers(cindex).line = i
 
-                loopIndex = GenJSVar
-                js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
-                js = js + " while (" + ConvertExpression(Join(parts(), 2, -1, " "), i) + ") {"
-                js = js + " if (QB.halted()) { return; }"
-                js = js + loopIndex + "++; "
-                js = js + "  if (" + loopIndex + " % 100 == 0) { await QB.autoLimit(); }"
+                If gotoMode Then
+                    Dim indentstr As String
+                    indentstr = Space$((totalIndent + tempIndent) * 3)
+                    'AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { " + fvar + " = " + sval + "; });"
+                    AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":START" + "'] = __qbjs_funcs.length;"
+                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!((" + ConvertExpression(Join(parts(), 2, -1, " "), i) + "))) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
+                    containers(cindex).iterator = fvar + "+=" + fstep;
+                Else
+                    loopIndex = GenJSVar
+                    js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
+                    js = js + " while (" + ConvertExpression(Join(parts(), 2, -1, " "), i) + ") {"
+                    js = js + " if (QB.halted()) { return; }"
+                    js = js + loopIndex + "++; "
+                    js = js + "  if (" + loopIndex + " % 100 == 0) { await QB.autoLimit(); }"
+                End If
 
                 indent = 1
 
             ElseIf first = "WEND" Then
                 If CheckBlockEnd(containers(), cindex, first, i) Then
-                    js = "}"
+                    If gotoMode Then
+                        Dim indentstr As String
+                        indentstr = Space$((totalIndent + tempIndent) * 3)
+                        AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":START'] - 1; });"
+                        AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":END'] = __qbjs_funcs.length;"
+                    Else
+                        js = "}"
+                    End If
                     cindex = cindex - 1
                     indent = -1
                 End If
