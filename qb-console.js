@@ -205,6 +205,11 @@ function _QB() {
         return fetchRes;
     }
 
+    function func_Hex(n) {
+        n = _assertNumber(n);
+        return Math.round(n).toString(16).toUpperCase();
+    }
+
     function func_Left(value, n) {
         _assertParam(value, 1);
         n = _assertNumber(n, 2);
@@ -375,6 +380,7 @@ function _QB() {
         func_Command: func_Command,
         func_Fetch: func_Fetch,
         sub_Fetch: sub_Fetch,
+        func_Hex: func_Hex,
         func_InStr: func_InStr,
         func__InStrRev: func__InStrRev,
         func_LCase: func_LCase,

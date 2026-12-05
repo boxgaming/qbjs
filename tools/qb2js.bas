@@ -2325,7 +2325,7 @@ Function GenJSName$
     'Dim As Integer i
     'While i <=0: i = _Round(Rnd * 10000000): Wend
     'GenJSName$ = String.Trim(Str$(_Round(Rnd * 10000000)))
-    GenJSName$ = String.PadStart(i, 10, "0")
+    GenJSName$ = String.PadStart(Hex$(i), 10, "0")
     i = i + 1
 End Function
 
