@@ -530,13 +530,16 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         If sfix <> "" Then first = sfix
 
         If jsMode = True Then
+            Dim indentstr As String
+            indentstr = Space$((totalIndent + tempIndent) * 3)
             If Left$(first, 4) = "$END" Then
                 If jsMode Then
                     jsMode = False
-                    AddJSLine 0, "//-------- END JS native code block --------"
+                    AddJSLine 0, indentstr + "//-------- END JS native code block --------"
+                    If gotoMode Then AddJSLine 0, indentstr + "});"
                 End If
             Else
-                AddJSLine i, lines(i).text
+                AddJSLine i, indentstr + lines(i).text
             End If
 
         ElseIf ignoreMode = True Then
@@ -909,7 +912,14 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 If UBound(parts) > 1 Then
                     If UCase$(parts(2)) = "JAVASCRIPT" Then
                         jsMode = True
-                        js = "//-------- BEGIN JS native code block --------"
+                        If gotoMode Then
+                            Dim indentstr As String
+                            indentstr = Space$((totalIndent + tempIndent) * 3)
+                            AddJSLine 1, indentstr + "__qbjs_funcs.push(async function() {"
+                            AddJSLine 1, indentstr + "//-------- BEGIN JS native code block --------"
+                        Else
+                            js = "//-------- BEGIN JS native code block --------"
+                        End If
                     ElseIf UCase$(parts(2)) <> "WEB" Then
                         ignoreMode = True
                     End If
