@@ -655,6 +655,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).label = GenJSVar
                 containers(cindex).caseVar = caseVar
                 containers(cindex).caseCount = 0
+                containers(cindex).isLoop = False
                 If Not gotoMode Then js = containers(cindex).label + ": { "
 
                 If UCase$(parts(2)) = "EVERYCASE" Then containers(cindex).everyCase = True
@@ -691,6 +692,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).type = "CASE"
                 containers(cindex).line = i
                 containers(cindex).label = GenJSVar
+                containers(cindex).isLoop = False
                 
                 If UCase$(parts(2)) = "ELSE" Then
                     If Not gotoMode Then 
@@ -776,6 +778,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).type = "FOR"
                 containers(cindex).label = GenJSLabel
                 containers(cindex).line = i
+                containers(cindex).isLoop = True
 
                 If gotoMode Then
                     Dim indentstr As String
@@ -799,6 +802,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 cindex = cindex + 1
                 containers(cindex).type = "IF"
                 containers(cindex).line = i
+                containers(cindex).isLoop = False
 
                 Dim As Integer thenIndex, thenFound
                 For thenIndex = 2 To UBound(parts)
@@ -961,6 +965,8 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).label = GenJSLabel
                 containers(cindex).type = "DO"
                 containers(cindex).line = i
+                containers(cindex).isLoop = True
+                containers(cindex).iterator = ""
 
                 Dim As String indentstr, condstr
                 If gotoMode Then 
@@ -1005,6 +1011,8 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).label = GenJSLabel
                 containers(cindex).type = "WHILE"
                 containers(cindex).line = i
+                containers(cindex).isLoop = True
+                containers(cindex).iterator = ""
 
                 If gotoMode Then
                     Dim indentstr As String
@@ -1076,7 +1084,21 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 End If
 
             ElseIf first = "_CONTINUE" Or first = "CONTINUE" Then
-                js = "continue;"
+                Dim As Integer curidx, cifound
+                curidx = cindex
+                While curidx > 0
+                    If containers(curidx).isLoop Then
+                        cifound = True
+                        If gotoMode Then
+                            js = containers(curidx).iterator + "; __qbjs_fi = __qbjs_labels['" + containers(curidx).label + ":START'] - 1;"
+                        Else
+                            js = "continue;"
+                        End If
+                        Exit While
+                    End If
+                    curidx = curidx - 1
+                Wend
+                If Not cifound Then AddError i, "CONTINUE outside DO...LOOP/FOR...NEXT/WHILE...WEND block"
 
             ElseIf first = "EXIT" Then
                 second = ""
