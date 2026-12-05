@@ -1959,7 +1959,19 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                   }
                } 
                if ( lli > 0) {
-                  js = "break "  + QB.arrayValue(containers, [ lli]).value .label + ";";
+                  if ( gotoMode) {
+                     if (QB.arrayValue(containers, [ lli]).value .isLoop) {
+                        js = "__qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ lli]).value .label + ":END'] - 1;";
+                     } else {
+                        if (QB.arrayValue(containers, [ lli]).value .type ==  "SELECT"  | ~QB.arrayValue(containers, [ lli - 1]).value .everyCase) {
+                           js = "__qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ lli - 1]).value .label + "'] - 1;";
+                        } else {
+                           js = "__qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ lli]).value .label + "'] - 1;";
+                        }
+                     }
+                  } else {
+                     js = "break "  + QB.arrayValue(containers, [ lli]).value .label + ";";
+                  }
                } else {
                   await sub_AddError(  i,   "EXIT "  +  second + " without "  +  second);
                }

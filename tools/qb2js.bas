@@ -1118,7 +1118,19 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                         End If
                     Next lli
                     If lli > 0 Then
-                        js = "break " + containers(lli).label + ";"
+                        If gotoMode Then
+                            If containers(lli).isLoop Then
+                                js = "__qbjs_fi = __qbjs_labels['" + containers(lli).label + ":END'] - 1;"
+                            Else
+                                If containers(lli).type = "SELECT" Or Not containers(lli-1).everyCase Then
+                                    js = "__qbjs_fi = __qbjs_labels['" + containers(lli-1).label + "'] - 1;"
+                                Else
+                                    js = "__qbjs_fi = __qbjs_labels['" + containers(lli).label + "'] - 1;"
+                                End If
+                            End If
+                        Else
+                            js = "break " + containers(lli).label + ";"
+                        End If
                     Else
                         AddError i, "EXIT " + second + " without " + second
                     End If
