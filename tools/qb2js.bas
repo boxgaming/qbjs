@@ -577,7 +577,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
 
             ' determine if this line starts with a line number
             If Sys.Call(Number.isInteger, , +first) Then
-                AddWarning i, "Line number detected"
+                'AddWarning i, "Line number detected"
                 If gotoMode Then
                     ' register the line number as a label
                     AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + first + "'] = __qbjs_funcs.length;"
@@ -3593,11 +3593,15 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
         End If
     Next i
 
+    ' If this is just a line number prefix then keep the line number
+    If ifIdx = 2 AndAlso Sys.Call(Number.isInteger, , +words(ifIdx - 1)) Then ifIdx = 1
+
     ' If there is content before the IF, split it into individual lines
     If ifIdx > 1 Then
         ' Unless it is an END IF
         If UCase$(words(ifIdx - 1)) <> "END" Then
             AddSubLines lineIndex, Join(words(), 1, ifIdx - 1, " ")
+            Exit Sub
         End If
     End If
 
