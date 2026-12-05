@@ -577,15 +577,17 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
 
             ' determine if this line starts with a line number
             If Sys.Call(Number.isInteger, , +first) Then
-                'AddWarning i, "Line number detected"
                 If gotoMode Then
                     ' register the line number as a label
                     AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + first + "'] = __qbjs_funcs.length;"
                 End If
+                If UBound(parts) = 1 Then
+                    ' There is only a line number here, nothing else to do
+                    Continue
+                End If
                 ' discard the line number
                 Dim l2 As Object: l2 = JSArray.Create(parts)
                 Dim discard As String: discard = JSArray.Shift(l2)
-                'c = SLSplit(Join(parts(), 2, -1, " "), parts(), True)
                 parts = JSArray.ToQBArray(l2)
                 first = UCase$(parts(1))
             End If
@@ -3565,9 +3567,14 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
             Exit Function
         End If
     End If
-    If UCase$(words(1)) = "DATA" Then
+    If UCase$(words(1)) = "DATA" OrElse _
+       (wcount > 1 AndAlso UCase$(words(2)) = "DATA" AndAlso Sys.Call(Number.isInteger, , +words(1))) Then
         Dim dstr As String
-        dstr = Join(words(), 2, -1, " ")
+        If words(1) = "DATA" Then
+            dstr = Join(words(), 2, -1, " ")
+        Else
+            dstr = Join(words(), 3, -1, " ")
+        End If
         Dim dcount As Integer
         ReDim As String de(0)
         dcount = ListSplit(dstr, de())

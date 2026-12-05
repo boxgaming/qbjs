@@ -2382,6 +2382,12 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  +  first + "'] = __qbjs_funcs.length;");
 //// End|If
             }
+//// If|UBound(parts)|=||1|Then
+            if ((QB.func_UBound(  parts))  ==   1) {
+//// Continue
+               continue;
+//// End|If
+            }
 //// Dim|l2|As|Object
             var l2 = {};  /* OBJECT */ 
 //// l2|=||JSArray.Create(parts)
@@ -8007,12 +8013,20 @@ var ReadLine = null;
       }
 //// End|If
    }
-//// If|UCase$(words(1))|=||"DATA"|Then
-   if ((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "DATA" ) {
+//// If|UCase$(words(1))|=||"DATA"|OrElse|(wcount|>|1|AndAlso|UCase$(words(2))|=||"DATA"|AndAlso|Sys.Call(Number.isInteger|,||,||+|words(1)))|Then
+   if ((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "DATA"  || ( wcount > 1 && (QB.func_UCase( QB.arrayValue(words, [ 2]).value))  ==  "DATA"  && (await Sys.func_Call(  Number.isInteger, undefined,    +QB.arrayValue(words, [ 1]).value))) ) {
 //// Dim|dstr|As|String
       var dstr = '';  /* STRING */ 
+//// If|words(1)|=||"DATA"|Then
+      if (QB.arrayValue(words, [ 1]).value  ==  "DATA" ) {
 //// dstr|=||Join(words()|,||2|,||-|1|,||" ")
-      dstr = (await func_Join( words ,    2,    - 1,   " "));
+         dstr = (await func_Join( words ,    2,    - 1,   " "));
+//// Else
+      } else {
+//// dstr|=||Join(words()|,||3|,||-|1|,||" ")
+         dstr = (await func_Join( words ,    3,    - 1,   " "));
+//// End|If
+      }
 //// Dim|dcount|As|Integer
       var dcount = 0;  /* INTEGER */ 
 //// ReDim|As|String|de(0)
