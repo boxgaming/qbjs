@@ -655,14 +655,20 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).label = GenJSVar
                 containers(cindex).caseVar = caseVar
                 containers(cindex).caseCount = 0
-                js = containers(cindex).label + ": { "
+                If Not gotoMode Then js = containers(cindex).label + ": { "
 
                 If UCase$(parts(2)) = "EVERYCASE" Then containers(cindex).everyCase = True
-                js = js + "var " + caseVar + " = " + ConvertExpression(Join(parts(), 3, -1, " "), i) + "; "
+                If gotoMode Then
+                    jsLines(implicitVarLine).text = jsLines(implicitVarLine).text + "var " + caseVar + "; "
+                    js = caseVar + " = " + ConvertExpression(Join(parts(), 3, -1, " "), i) + ";"
+                Else
+                    js = js + "var " + caseVar + " = " + ConvertExpression(Join(parts(), 3, -1, " "), i) + "; "
+                End If
                 indent = 1
-                'caseCount = 0
 
             ElseIf first = "CASE" Then
+                Dim indentstr As String
+                indentstr = Space$((totalIndent + tempIndent) * 3)
                 Dim pcindex As Integer
                 pcindex = cindex
                 If containers(pcindex).type = "CASE" Then pcindex = cindex - 1
@@ -671,7 +677,14 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     _Continue
                 End If
                 If containers(pcindex).caseCount > 0 Then 
-                    js = "} } "
+                    If gotoMode Then
+                        If Not containers(pcindex).everyCase Then
+                            AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(pcindex).label + "'] - 1; });"
+                        End If
+                        AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                    Else
+                        js = "} } "
+                    End If
                 Else
                     cindex = cindex + 1
                 End if
@@ -679,27 +692,30 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).line = i
                 containers(cindex).label = GenJSVar
                 
-                'If caseCount > 0 Then js = "} "
                 If UCase$(parts(2)) = "ELSE" Then
-                    If Not containers(pcindex).everyCase Then js = js + "else "
-                    js = js + "{ " + containers(cindex).label + ": { "
+                    If Not gotoMode Then 
+                        If Not containers(pcindex).everyCase Then js = js + "else "
+                        js = js + "{ " + containers(cindex).label + ": { "
+                    End If
                 ElseIf UCase$(parts(2)) = "IS" Then
-                    'If caseCount > 0 And Not containers(cindex).everyCase Then js = js + "else "
-                    If containers(pcindex).caseCount > 0 And Not containers(pcindex).everyCase Then js = js + "else "
-                    'js = js + "if ( " + caseVar + " " + ConvertExpression(Join(parts(), 3, -1, " "), i) + " ) { "
-                    js = js + "if ( " + containers(pcindex).caseVar + " " + ConvertExpression(Join(parts(), 3, -1, " "), i) + " ) { "
-                    js = js + containers(cindex).label + ": { "
+                    If containers(pcindex).caseCount > 0 And Not containers(pcindex).everyCase And Not gotoMode Then js = js + "else "
+                    Dim condstr As String
+                    condstr = containers(pcindex).caseVar + " " + ConvertExpression(Join(parts(), 3, -1, " "), i)
+                    If gotoMode Then
+                        AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!(" + condstr + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1; } });"
+                    Else
+                        js = js + "if ( " + condstr + " ) { " + containers(cindex).label + ": { "
+                    End If
                 Else
                     ReDim As String caseParts(0)
                     Dim cscount As Integer
                     cscount = ListSplit(Join(parts(), 2, -1, " "), caseParts())
-                    'If caseCount > 0 And Not containers(cindex).everyCase Then js = js + "else "
-                    If containers(pcindex).caseCount > 0 And Not containers(pcindex).everyCase Then js = js + "else "
-                    js = js + "if ("
+                    If containers(pcindex).caseCount > 0 And Not containers(pcindex).everyCase And Not gotoMode Then js = js + "else "
+                    Dim condstr As String
                     caseVar = containers(pcindex).caseVar
                     Dim ci As Integer
                     For ci = 1 To cscount
-                        If ci > 1 Then js = js + " || "
+                        If ci > 1 Then condstr = condstr + " || "
                         ReDim As String caseSegments(0)
                         Dim As Integer csegcount, toIndex, csi
                         toIndex = 0
@@ -711,15 +727,20 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                             End If
                         Next csi
                         If toIndex = 0 Then
-                            js = js + caseVar + " == " + ConvertExpression(caseParts(ci), i)
+                            condstr = condstr + caseVar + " == " + ConvertExpression(caseParts(ci), i)
                         Else
                             Dim As String lvalue, rvalue
                             lvalue = ConvertExpression(Join(caseSegments(), 1, toIndex - 1, " "), i)
                             rvalue = ConvertExpression(Join(caseSegments(), toIndex + 1, -1, " "), i)
-                            js = js + "( " + caseVar + " >= " + lvalue + " && " + caseVar + " <= " + rvalue + ") "
+                            condstr = condstr + "( " + caseVar + " >= " + lvalue + " && " + caseVar + " <= " + rvalue + ") "
                         End If
                     Next ci
-                    js = js + ") {" + containers(cindex).label + ": { "
+
+                    If gotoMode Then
+                        AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!(" + condstr + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1; } });"
+                    Else
+                        js = js + "if (" + condstr + ") {" + containers(cindex).label + ": { "
+                    End If
                 End If
                 'caseCount = caseCount + 1
                 containers(pcindex).caseCount = containers(pcindex).caseCount + 1
@@ -889,11 +910,19 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                         End If
                     ElseIf second = "SELECT" Then
                         If CheckBlockEnd(containers(), cindex, "END SELECT", i) Then
-                            js = " } "
+                            If gotoMode Then
+                                AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                            Else
+                                js = " } "
+                            End If
                             indent = -1
                             If containers(cindex).type = "CASE" Then
                                 cindex = cindex - 2
-                                js = js + " } } "
+                                If gotoMode Then
+                                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(pcindex).label + "'] = __qbjs_funcs.length;"
+                                Else
+                                    js = js + " } } "
+                                End If
                             Else
                                 cindex = cindex - 1
                                 AddWarning i, "Empty SELECT CASE block"

@@ -1499,13 +1499,22 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             QB.arrayValue(containers, [ cindex]).value .label = await func_GenJSVar();
             QB.arrayValue(containers, [ cindex]).value .caseVar =  caseVar;
             QB.arrayValue(containers, [ cindex]).value .caseCount = Math.round(  0 );
-            js = QB.arrayValue(containers, [ cindex]).value .label + ": { ";
+            if (~ gotoMode) {
+               js = QB.arrayValue(containers, [ cindex]).value .label + ": { ";
+            }
             if ((QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  ==  "EVERYCASE" ) {
                QB.arrayValue(containers, [ cindex]).value .everyCase = Math.round(  True );
             }
-            js =  js + "var "  +  caseVar + " = "  + (await func_ConvertExpression( (await func_Join( parts ,    3,    - 1,   " ")) ,    i))  + "; ";
+            if ( gotoMode) {
+               QB.arrayValue(jsLines, [ implicitVarLine]).value .text = QB.arrayValue(jsLines, [ implicitVarLine]).value .text + "var "  +  caseVar + "; ";
+               js =  caseVar + " = "  + (await func_ConvertExpression( (await func_Join( parts ,    3,    - 1,   " ")) ,    i))  + ";";
+            } else {
+               js =  js + "var "  +  caseVar + " = "  + (await func_ConvertExpression( (await func_Join( parts ,    3,    - 1,   " ")) ,    i))  + "; ";
+            }
             indent = Math.round(  1 );
          } else if ( first ==  "CASE" ) {
+            var indentstr = '';  /* STRING */ 
+            indentstr = (QB.func_Space( ( totalIndent +  tempIndent)  *  3));
             var pcindex = 0;  /* INTEGER */ 
             pcindex = Math.round(  cindex );
             if (QB.arrayValue(containers, [ pcindex]).value .type ==  "CASE" ) {
@@ -1516,7 +1525,14 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                continue;
             }
             if (QB.arrayValue(containers, [ pcindex]).value .caseCount > 0) {
-               js = "} } ";
+               if ( gotoMode) {
+                  if (~QB.arrayValue(containers, [ pcindex]).value .everyCase) {
+                     await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ pcindex]).value .label + "'] - 1; });");
+                  }
+                  await sub_AddJSLine(  i,    indentstr + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] = __qbjs_funcs.length;");
+               } else {
+                  js = "} } ";
+               }
             } else {
                cindex = Math.round(  cindex +  1 );
             }
@@ -1524,29 +1540,36 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             QB.arrayValue(containers, [ cindex]).value .line = Math.round(  i );
             QB.arrayValue(containers, [ cindex]).value .label = await func_GenJSVar();
             if ((QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  ==  "ELSE" ) {
-               if (~QB.arrayValue(containers, [ pcindex]).value .everyCase) {
-                  js =  js + "else ";
+               if (~ gotoMode) {
+                  if (~QB.arrayValue(containers, [ pcindex]).value .everyCase) {
+                     js =  js + "else ";
+                  }
+                  js =  js + "{ "  + QB.arrayValue(containers, [ cindex]).value .label + ": { ";
                }
-               js =  js + "{ "  + QB.arrayValue(containers, [ cindex]).value .label + ": { ";
             } else if ((QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  ==  "IS" ) {
-               if (QB.arrayValue(containers, [ pcindex]).value .caseCount > 0 & ~QB.arrayValue(containers, [ pcindex]).value .everyCase) {
+               if (QB.arrayValue(containers, [ pcindex]).value .caseCount > 0 & ~QB.arrayValue(containers, [ pcindex]).value .everyCase & ~ gotoMode) {
                   js =  js + "else ";
                }
-               js =  js + "if ( "  + QB.arrayValue(containers, [ pcindex]).value .caseVar + " "  + (await func_ConvertExpression( (await func_Join( parts ,    3,    - 1,   " ")) ,    i))  + " ) { ";
-               js =  js + QB.arrayValue(containers, [ cindex]).value .label + ": { ";
+               var condstr = '';  /* STRING */ 
+               condstr = QB.arrayValue(containers, [ pcindex]).value .caseVar + " "  + (await func_ConvertExpression( (await func_Join( parts ,    3,    - 1,   " ")) ,    i));
+               if ( gotoMode) {
+                  await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { if (!("  +  condstr + ")) { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] - 1; } });");
+               } else {
+                  js =  js + "if ( "  +  condstr + " ) { "  + QB.arrayValue(containers, [ cindex]).value .label + ": { ";
+               }
             } else {
                var caseParts = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
                var cscount = 0;  /* INTEGER */ 
                cscount = Math.round( (await func_ListSplit( (await func_Join( parts ,    2,    - 1,   " ")) ,   caseParts)) );
-               if (QB.arrayValue(containers, [ pcindex]).value .caseCount > 0 & ~QB.arrayValue(containers, [ pcindex]).value .everyCase) {
+               if (QB.arrayValue(containers, [ pcindex]).value .caseCount > 0 & ~QB.arrayValue(containers, [ pcindex]).value .everyCase & ~ gotoMode) {
                   js =  js + "else ";
                }
-               js =  js + "if (";
+               var condstr = '';  /* STRING */ 
                caseVar = QB.arrayValue(containers, [ pcindex]).value .caseVar;
                var ci = 0;  /* INTEGER */ 
                var ___v0000000033 = 0; ___l0000000032: for ( ci=  1; (1 > 0) ? ( ci <=  cscount) : ( ci >=  cscount);  ci+=1) { if (QB.halted()) { return; } ___v0000000033++;   if (___v0000000033 % 100 == 0) { await QB.autoLimit(); }
                   if ( ci > 1) {
-                     js =  js + " || ";
+                     condstr =  condstr + " || ";
                   }
                   var caseSegments = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
                   var csegcount = 0;  /* INTEGER */ var toIndex = 0;  /* INTEGER */ var csi = 0;  /* INTEGER */ 
@@ -1559,15 +1582,19 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                      }
                   } 
                   if ( toIndex ==   0) {
-                     js =  js +  caseVar + " == "  + (await func_ConvertExpression( QB.arrayValue(caseParts, [ ci]).value ,    i));
+                     condstr =  condstr +  caseVar + " == "  + (await func_ConvertExpression( QB.arrayValue(caseParts, [ ci]).value ,    i));
                   } else {
                      var lvalue = '';  /* STRING */ var rvalue = '';  /* STRING */ 
                      lvalue = (await func_ConvertExpression( (await func_Join( caseSegments ,    1,    toIndex -  1,   " ")) ,    i));
                      rvalue = (await func_ConvertExpression( (await func_Join( caseSegments ,    toIndex +  1,    - 1,   " ")) ,    i));
-                     js =  js + "( "  +  caseVar + " >= "  +  lvalue + " && "  +  caseVar + " <= "  +  rvalue + ") ";
+                     condstr =  condstr + "( "  +  caseVar + " >= "  +  lvalue + " && "  +  caseVar + " <= "  +  rvalue + ") ";
                   }
                } 
-               js =  js + ") {"  + QB.arrayValue(containers, [ cindex]).value .label + ": { ";
+               if ( gotoMode) {
+                  await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { if (!("  +  condstr + ")) { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] - 1; } });");
+               } else {
+                  js =  js + "if ("  +  condstr + ") {"  + QB.arrayValue(containers, [ cindex]).value .label + ": { ";
+               }
             }
             QB.arrayValue(containers, [ pcindex]).value .caseCount = Math.round( QB.arrayValue(containers, [ pcindex]).value .caseCount +  1 );
          } else if ( first ==  "FOR" ) {
@@ -1732,11 +1759,19 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                   }
                } else if ( second ==  "SELECT" ) {
                   if ((await func_CheckBlockEnd( containers ,    cindex,   "END SELECT" ,    i)) ) {
-                     js = " } ";
+                     if ( gotoMode) {
+                        await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + "'] = __qbjs_funcs.length;");
+                     } else {
+                        js = " } ";
+                     }
                      indent = Math.round(  - 1 );
                      if (QB.arrayValue(containers, [ cindex]).value .type ==  "CASE" ) {
                         cindex = Math.round(  cindex -  2 );
-                        js =  js + " } } ";
+                        if ( gotoMode) {
+                           await sub_AddJSLine(  i,   (QB.func_Space( ( totalIndent +  tempIndent)  *  3))  + "__qbjs_labels['"  + QB.arrayValue(containers, [ pcindex]).value .label + "'] = __qbjs_funcs.length;");
+                        } else {
+                           js =  js + " } } ";
+                        }
                      } else {
                         cindex = Math.round(  cindex -  1 );
                         await sub_AddWarning(  i,   "Empty SELECT CASE block");
