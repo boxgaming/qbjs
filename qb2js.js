@@ -2101,8 +2101,11 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
       await sub_AddError( QB.arrayValue(containers, [ cindex]).value .line,   QB.arrayValue(containers, [ cindex]).value .type + " without "  + (await func_EndPhraseFor( QB.arrayValue(containers, [ cindex]).value .type)));
    }
    if ( gotoMode) {
+      await sub_AddJSLine(  0,   "   var __qbjs_li = 0;");
       await sub_AddJSLine(  0,   "   for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) {");
-      await sub_AddJSLine(  0,   "      await QB.autoLimit(); if (QB.halted()) { return; }");
+      await sub_AddJSLine(  0,   "      if (__qbjs_li++ % 1000 == 0) { await QB.autoLimit(); }");
+      await sub_AddJSLine(  0,   "      if (__qbjs_li >= Number.MAX_SAFE_INTEGER) { __qbjs_li = 0; }");
+      await sub_AddJSLine(  0,   "      if (QB.halted()) { return; }");
       await sub_AddJSLine(  0,   "      await __qbjs_funcs[__qbjs_fi]();");
       await sub_AddJSLine(  0,   "   }");
    }

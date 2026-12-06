@@ -1266,8 +1266,11 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
     End If
 
     If gotoMode Then
+        AddJSLine 0, "   var __qbjs_li = 0;"
         AddJSLine 0, "   for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) {"
-        AddJSLine 0, "      await QB.autoLimit(); if (QB.halted()) { return; }"
+        AddJSLine 0, "      if (__qbjs_li++ % 1000 == 0) { await QB.autoLimit(); }"
+        AddJSLine 0, "      if (__qbjs_li >= Number.MAX_SAFE_INTEGER) { __qbjs_li = 0; }"
+        AddJSLine 0, "      if (QB.halted()) { return; }"
         AddJSLine 0, "      await __qbjs_funcs[__qbjs_fi]();"
         AddJSLine 0, "   }"
     End If
