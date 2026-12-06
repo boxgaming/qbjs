@@ -4444,6 +4444,9 @@ var ReadLine = null;
       }
    }
    if ( thenIdx > 0 &  thenIdx < wcount) {
+      if ( wcount ==   thenIdx +  1 && (await Sys.func_Call(  Number.isInteger, undefined,    +QB.arrayValue(words, [ thenIdx + 1]).value)) ) {
+         QB.arrayValue(words, [ thenIdx + 1]).value = "GOTO "  + QB.arrayValue(words, [ thenIdx + 1]).value;
+      }
       await sub_AddLine(  lineIndex,   (await func_Join( words ,    ifIdx,    thenIdx,   " ")));
       if ( elseIdx > 0) {
          await sub_AddSubLines(  lineIndex,   (await func_Join( words ,    thenIdx +  1,    elseIdx -  1,   " ")));

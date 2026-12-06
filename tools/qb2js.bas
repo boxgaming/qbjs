@@ -3613,6 +3613,9 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
     End If
 
     If thenIdx > 0 And thenIdx < wcount Then
+        If wcount = thenIdx + 1 AndAlso Sys.Call(Number.isInteger, , +words(thenIdx+1)) Then
+            words(thenIdx+1) = "GOTO " + words(thenIdx+1)
+        End If
         AddLine lineIndex, Join(words(), ifIdx, thenIdx, " ")
         If elseIdx > 0 Then
             AddSubLines lineIndex, Join(words(), thenIdx + 1, elseIdx - 1, " ")
