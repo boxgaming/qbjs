@@ -42,8 +42,10 @@ var QB = new function() {
                 const pause = duration - actualDuration;
                 // the note ends on the audio clock, so a busy page cannot make it longer
                 const t = this._audioContext.currentTime;
-                o.start(t);
-                o.stop(t + actualDuration / 1000);
+                if (_soundReadyOrResume(this._audioContext)) {
+                    o.start(t);
+                    o.stop(t + actualDuration / 1000);
+                }
                 await delay(actualDuration);
                 if (pause) { await delay(pause); }
             }
@@ -238,6 +240,14 @@ var QB = new function() {
     var _soundCtx = null;
     var _controlChr = -1;
     var _physicalKeyboard = window.matchMedia("(pointer: fine) and (hover: hover)").matches;
+
+    // True when a note can be scheduled on the context's clock. A suspended context (no click yet)
+    // would play every note scheduled meanwhile at once when it resumed, so the note is skipped and
+    // the context asked to resume; the browser lets that work after a click.
+    function _soundReadyOrResume(ctx) {
+        if (ctx.state == "suspended") { ctx.resume(); }
+        return ctx.state == "running";
+    }
     
     // Array handling methods
     // ----------------------------------------------------
@@ -1597,8 +1607,10 @@ var QB = new function() {
         oscillator.connect(_soundCtx.destination);
         // the beep ends on the audio clock, so a busy page cannot make it longer
         var t = _soundCtx.currentTime;
-        oscillator.start(t);
-        oscillator.stop(t + 0.2);
+        if (_soundReadyOrResume(_soundCtx)) {
+            oscillator.start(t);
+            oscillator.stop(t + 0.2);
+        }
     };
 
     this.sub_ChDir = function(path) {
@@ -4014,9 +4026,11 @@ var QB = new function() {
             // seconds: duration is in milliseconds.
             var t = _soundCtx.currentTime;
             var seconds = duration / 1000;
-            oscillator.start(t);
-            gainNode.gain.setTargetAtTime(0, t + seconds, decay);
-            oscillator.stop(t + seconds + decay + 1);
+            if (_soundReadyOrResume(_soundCtx)) {
+                oscillator.start(t);
+                gainNode.gain.setTargetAtTime(0, t + seconds, decay);
+                oscillator.stop(t + seconds + decay + 1);
+            }
             await GX.sleep(duration*2/3);
         }
     };
