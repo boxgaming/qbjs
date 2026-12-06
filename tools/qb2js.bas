@@ -2555,7 +2555,7 @@ Function DeclareVar$ (parts() As String, lineNumber As Integer)
             End If
 
             If gotoMode AndAlso Not isGlobal AndAlso Not isStatic Then
-                RegisterImplicitVar bvar.name, bvar.typeName, arraySize, lineNumber
+                RegisterImplicitVar bvar.name, bvar.type, arraySize, lineNumber
             Else
                 js = RegisterVar(bvar, js, isGlobal, isStatic, bPreserve, arraySize, lineNumber)
             End If

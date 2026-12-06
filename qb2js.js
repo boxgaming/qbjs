@@ -3422,7 +3422,7 @@ var DeclareVar = null;
             bvar.name =  vname;
          }
          if ( gotoMode && ~ isGlobal && ~ isStatic) {
-            await sub_RegisterImplicitVar(  bvar.name,    bvar.typeName,    arraySize,    lineNumber);
+            await sub_RegisterImplicitVar(  bvar.name,    bvar.type,    arraySize,    lineNumber);
          } else {
             js = (await func_RegisterVar(  bvar,    js,    isGlobal,    isStatic,    bPreserve,    arraySize,    lineNumber));
          }
