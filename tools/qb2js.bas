@@ -3588,11 +3588,13 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
     End If
 
     ' Step 4: Determine whether this line contains a single line if/then or if/then/else statement
-    Dim As Integer ifIdx, thenIdx, elseIdx
+    Dim As Integer ifIdx, thenIdx, elseIdx, gotoIdx
     For i = 1 To wcount
         word = UCase$(words(i))
         If word = "IF" Then
             ifIdx = i
+        ElseIf word = "GOTO" AndAlso gotoIdx = 0 Then
+            gotoIdx = i
         ElseIf word = "THEN" Then
             thenIdx = i
         ElseIf word = "ELSE" Then
@@ -3612,9 +3614,17 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
         End If
     End If
 
+    ' See if the "IF [condition] GOTO [line number or label]" syntax is used
+    If ifIdx > 0 AndAlso thenIdx = 0 AndAlso gotoIdx > 0 AndAlso gotoIdx < wcount AndAlso (elseIdx = 0 OrElse gotoIdx < elseIdx) Then
+        ' insert the "silent Then"
+        words(gotoIdx) = "THEN"
+        words(gotoIdx + 1) = "GOTO " + words(gotoIdx + 1)
+        thenIdx = gotoIdx
+    End If
+
     If thenIdx > 0 And thenIdx < wcount Then
-        If wcount = thenIdx + 1 AndAlso Sys.Call(Number.isInteger, , +words(thenIdx+1)) Then
-            words(thenIdx+1) = "GOTO " + words(thenIdx+1)
+        If wcount = thenIdx + 1 AndAlso Sys.Call(Number.isInteger, , +words(thenIdx + 1)) Then
+            words(thenIdx+1) = "GOTO " + words(thenIdx + 1)
         End If
         AddLine lineIndex, Join(words(), ifIdx, thenIdx, " ")
         If elseIdx > 0 Then

@@ -4423,11 +4423,13 @@ var ReadLine = null;
       } 
       return ReadLine;
    }
-   var ifIdx = 0;  /* INTEGER */ var thenIdx = 0;  /* INTEGER */ var elseIdx = 0;  /* INTEGER */ 
+   var ifIdx = 0;  /* INTEGER */ var thenIdx = 0;  /* INTEGER */ var elseIdx = 0;  /* INTEGER */ var gotoIdx = 0;  /* INTEGER */ 
    var ___v00000000BC = 0; ___l00000000BB: for ( i=  1; (1 > 0) ? ( i <=  wcount) : ( i >=  wcount);  i+=1) { if (QB.halted()) { return; } ___v00000000BC++;   if (___v00000000BC % 100 == 0) { await QB.autoLimit(); }
       word = (QB.func_UCase( QB.arrayValue(words, [ i]).value));
       if ( word ==  "IF" ) {
          ifIdx = Math.round(  i );
+      } else if ( word ==  "GOTO"  &&  gotoIdx ==   0) {
+         gotoIdx = Math.round(  i );
       } else if ( word ==  "THEN" ) {
          thenIdx = Math.round(  i );
       } else if ( word ==  "ELSE" ) {
@@ -4443,9 +4445,14 @@ var ReadLine = null;
          return;
       }
    }
+   if ( ifIdx > 0 &&  thenIdx ==   0 &&  gotoIdx > 0 &&  gotoIdx < wcount && ( elseIdx ==   0 ||  gotoIdx < elseIdx) ) {
+      QB.arrayValue(words, [ gotoIdx]).value = "THEN";
+      QB.arrayValue(words, [ gotoIdx +  1]).value = "GOTO "  + QB.arrayValue(words, [ gotoIdx +  1]).value;
+      thenIdx = Math.round(  gotoIdx );
+   }
    if ( thenIdx > 0 &  thenIdx < wcount) {
-      if ( wcount ==   thenIdx +  1 && (await Sys.func_Call(  Number.isInteger, undefined,    +QB.arrayValue(words, [ thenIdx + 1]).value)) ) {
-         QB.arrayValue(words, [ thenIdx + 1]).value = "GOTO "  + QB.arrayValue(words, [ thenIdx + 1]).value;
+      if ( wcount ==   thenIdx +  1 && (await Sys.func_Call(  Number.isInteger, undefined,    +QB.arrayValue(words, [ thenIdx +  1]).value)) ) {
+         QB.arrayValue(words, [ thenIdx + 1]).value = "GOTO "  + QB.arrayValue(words, [ thenIdx +  1]).value;
       }
       await sub_AddLine(  lineIndex,   (await func_Join( words ,    ifIdx,    thenIdx,   " ")));
       if ( elseIdx > 0) {
