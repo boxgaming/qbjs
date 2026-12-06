@@ -112,6 +112,10 @@ function _QB() {
         return value;
     }
 
+    function toBoolean (value) {
+        return value ? -1 : 0;
+    }
+
     function halt() {
         /*_haltedFlag = true;
         _runningFlag = false;
@@ -199,6 +203,11 @@ function _QB() {
         var fetchRes = {};
         await QB.sub_Fetch(url, fetchRes);
         return fetchRes;
+    }
+
+    function func_Hex(n) {
+        n = _assertNumber(n);
+        return Math.round(n).toString(16).toUpperCase();
     }
 
     function func_Left(value, n) {
@@ -318,6 +327,11 @@ function _QB() {
         return String(value);
     }
 
+    function func_Space(ccount) {
+        ccount = _assertNumber(ccount);
+        return QB.func_String(ccount, " ");
+    }
+
     function func_String(ccount, s) {
         ccount = _assertNumber(ccount, 1);
         _assertParam(s, 2);
@@ -358,6 +372,7 @@ function _QB() {
         autoLimit: autoLimit,
         halt: halt,
         halted: halted,
+        toBoolean: toBoolean,
         vfs: function() { return _vfs; },
         func_Abs: func_Abs,
         func_Asc: func_Asc,
@@ -365,6 +380,7 @@ function _QB() {
         func_Command: func_Command,
         func_Fetch: func_Fetch,
         sub_Fetch: sub_Fetch,
+        func_Hex: func_Hex,
         func_InStr: func_InStr,
         func__InStrRev: func__InStrRev,
         func_LCase: func_LCase,
@@ -376,6 +392,7 @@ function _QB() {
         func__Round: func__Round,
         func_Rnd: func_Rnd,
         func_RTrim: func_RTrim,
+        func_Space: func_Space,
         func_Str: func_Str,
         func_String: func_String,
         func__Trim: func__Trim,

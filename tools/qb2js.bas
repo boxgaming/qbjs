@@ -1,3 +1,4 @@
+Import Sys From "lib/lang/system.bas"
 Import FS From "lib/io/fs.bas"
 Import OBJ From "lib/lang/object.bas"
 Import JSArray From "lib/lang/array.bas"
@@ -123,6 +124,7 @@ Dim Shared As String condWords(4)
 Dim Shared As Integer forceSelfConvert
 Dim Shared As Integer optionExplicit
 Dim Shared As Integer optionExplicitArray
+Dim Shared As Integer gotoMode
 
 Sub QBToJS (source As String, sourceType As Integer, moduleName As String)
     condWords(1) = "IF": condWords(2) = "ELSEIF": condWords(3) = "WHILE": condWords(4) = "UNTIL"
@@ -470,6 +472,33 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
     AddJSLine firstLine, "/* implicit variables: */ "
     implicitVarLine = UBound(jsLines)
 
+    ' Scan the lines looking for an instance of GOTO or GOSUB
+    gotoMode = False
+    ReDim m(0) As String
+    For i = firstLine To lastLine
+        If jsMode Then
+            If String.Search(lines(i).text, "^\s*(\$\b(?i:end|else|elseif))") Then jsMode = False
+            Continue
+        ElseIf String.Search(lines(i).text, "^\s*(\$\b(?i:if|elseif))\s+(?i:javascript)") Then
+            jsMode = True
+            Continue
+        End If
+        m = String.Match(lines(i).text, Chr$(34) + "(?:[^" + Chr(34) + "\\]|\\.)*" + Chr$(34) + "|(\b(?i:goto|gosub)[ \t])", 1)
+        If UBound(m) Then
+            gotoMode = True
+            'AddWarning i, "GOTO MODE! : " + lines(i).text
+            Exit For
+        End If
+    Next i
+
+    If gotoMode Then
+        AddJSLine 0, "   var __qbjs_fi = 0;"
+        AddJSLine 0, "   var __qbjs_labels = {};"
+        AddJSLine 0, "   var __qbjs_stack = [];"
+        AddJSLine 0, "   var __qbjs_funcs = [];"
+    End If
+
+    jsMode = False
     For i = firstLine To lastLine
         indent = 0
         tempIndent = 0
@@ -501,13 +530,16 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         If sfix <> "" Then first = sfix
 
         If jsMode = True Then
+            Dim indentstr As String
+            indentstr = Space$((totalIndent + tempIndent) * 3)
             If Left$(first, 4) = "$END" Then
                 If jsMode Then
                     jsMode = False
-                    AddJSLine 0, "//-------- END JS native code block --------"
+                    AddJSLine 0, indentstr + "//-------- END JS native code block --------"
+                    If gotoMode Then AddJSLine 0, indentstr + "});"
                 End If
             Else
-                AddJSLine i, lines(i).text
+                AddJSLine i, indentstr + lines(i).text
             End If
 
         ElseIf ignoreMode = True Then
@@ -531,9 +563,56 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         Else
             CheckParen lines(i).text, i
 
+            If Left$(first, 3) = "$$$" Then
+                Dim lbl As String
+                lbl = Mid$(first, 4)
+                AddJSLine i, "// " + lbl + ":"
+                If gotoMode Then
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + lbl + "'] = __qbjs_funcs.length;"
+                End If
+                Continue
+            End If
+
             If first <> "CASE" AndAlso first <> "END" AndAlso containers(cindex).type = "SELECT" Then AddError i, "Expected CASE expression: " + first
 
-            If first = "CONST" Then
+            ' determine if this line starts with a line number
+            If Sys.Call(Number.isInteger, , +first) Then
+                If gotoMode Then
+                    ' register the line number as a label
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + first + "'] = __qbjs_funcs.length;"
+                End If
+                If UBound(parts) = 1 Then
+                    ' There is only a line number here, nothing else to do
+                    Continue
+                End If
+                ' discard the line number
+                Dim l2 As Object: l2 = JSArray.Create(parts)
+                Dim discard As String: discard = JSArray.Shift(l2)
+                parts = JSArray.ToQBArray(l2)
+                first = UCase$(parts(1))
+            End If
+
+            If gotoMode AndAlso first = "GOTO" Then
+                If UBound(parts) <> 2 Then
+                    AddError i, "Syntax Error, Expected: 'GOTO [label or line number]"
+                Else
+                    js = "__qbjs_fi = __qbjs_labels['" + UCase$(parts(2)) + "'] - 1;"
+                End If
+            
+            ElseIf gotoMode AndAlso first = "GOSUB" Then
+                If UBound(parts) <> 2 Then
+                    AddError i, "Syntax Error, Expected: 'GOSUB [label or line number]"
+                Else
+                    Dim indentstr As String
+                    indentstr = Space$((totalIndent + tempIndent) * 3)
+                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { console.log(__qbjs_fi); __qbjs_stack.push(__qbjs_fi + 1); });"
+                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + UCase$(parts(2)) + "'] - 1; });"
+                End If
+            
+            ElseIf gotoMode AndAlso first = "RETURN" Then
+                js = "__qbjs_fi = __qbjs_stack.pop();"
+
+            ElseIf first = "CONST" Then
                 ReDim As String constParts(0)
                 Dim As Integer constCount
                 constCount = ListSplit(Join(parts(), 2, -1, " "), constParts())
@@ -578,14 +657,21 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).label = GenJSVar
                 containers(cindex).caseVar = caseVar
                 containers(cindex).caseCount = 0
-                js = containers(cindex).label + ": { "
+                containers(cindex).isLoop = False
+                If Not gotoMode Then js = containers(cindex).label + ": { "
 
                 If UCase$(parts(2)) = "EVERYCASE" Then containers(cindex).everyCase = True
-                js = js + "var " + caseVar + " = " + ConvertExpression(Join(parts(), 3, -1, " "), i) + "; "
+                If gotoMode Then
+                    jsLines(implicitVarLine).text = jsLines(implicitVarLine).text + "var " + caseVar + "; "
+                    js = caseVar + " = " + ConvertExpression(Join(parts(), 3, -1, " "), i) + ";"
+                Else
+                    js = js + "var " + caseVar + " = " + ConvertExpression(Join(parts(), 3, -1, " "), i) + "; "
+                End If
                 indent = 1
-                'caseCount = 0
 
             ElseIf first = "CASE" Then
+                Dim indentstr As String
+                indentstr = Space$((totalIndent + tempIndent) * 3)
                 Dim pcindex As Integer
                 pcindex = cindex
                 If containers(pcindex).type = "CASE" Then pcindex = cindex - 1
@@ -594,35 +680,46 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     _Continue
                 End If
                 If containers(pcindex).caseCount > 0 Then 
-                    js = "} } "
+                    If gotoMode Then
+                        If Not containers(pcindex).everyCase Then
+                            AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(pcindex).label + "'] - 1; });"
+                        End If
+                        AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                    Else
+                        js = "} } "
+                    End If
                 Else
                     cindex = cindex + 1
                 End if
                 containers(cindex).type = "CASE"
                 containers(cindex).line = i
                 containers(cindex).label = GenJSVar
+                containers(cindex).isLoop = False
                 
-                'If caseCount > 0 Then js = "} "
                 If UCase$(parts(2)) = "ELSE" Then
-                    If Not containers(pcindex).everyCase Then js = js + "else "
-                    js = js + "{ " + containers(cindex).label + ": { "
+                    If Not gotoMode Then 
+                        If Not containers(pcindex).everyCase Then js = js + "else "
+                        js = js + "{ " + containers(cindex).label + ": { "
+                    End If
                 ElseIf UCase$(parts(2)) = "IS" Then
-                    'If caseCount > 0 And Not containers(cindex).everyCase Then js = js + "else "
-                    If containers(pcindex).caseCount > 0 And Not containers(pcindex).everyCase Then js = js + "else "
-                    'js = js + "if ( " + caseVar + " " + ConvertExpression(Join(parts(), 3, -1, " "), i) + " ) { "
-                    js = js + "if ( " + containers(pcindex).caseVar + " " + ConvertExpression(Join(parts(), 3, -1, " "), i) + " ) { "
-                    js = js + containers(cindex).label + ": { "
+                    If containers(pcindex).caseCount > 0 And Not containers(pcindex).everyCase And Not gotoMode Then js = js + "else "
+                    Dim condstr As String
+                    condstr = containers(pcindex).caseVar + " " + ConvertExpression(Join(parts(), 3, -1, " "), i)
+                    If gotoMode Then
+                        AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!(" + condstr + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1; } });"
+                    Else
+                        js = js + "if ( " + condstr + " ) { " + containers(cindex).label + ": { "
+                    End If
                 Else
                     ReDim As String caseParts(0)
                     Dim cscount As Integer
                     cscount = ListSplit(Join(parts(), 2, -1, " "), caseParts())
-                    'If caseCount > 0 And Not containers(cindex).everyCase Then js = js + "else "
-                    If containers(pcindex).caseCount > 0 And Not containers(pcindex).everyCase Then js = js + "else "
-                    js = js + "if ("
+                    If containers(pcindex).caseCount > 0 And Not containers(pcindex).everyCase And Not gotoMode Then js = js + "else "
+                    Dim condstr As String
                     caseVar = containers(pcindex).caseVar
                     Dim ci As Integer
                     For ci = 1 To cscount
-                        If ci > 1 Then js = js + " || "
+                        If ci > 1 Then condstr = condstr + " || "
                         ReDim As String caseSegments(0)
                         Dim As Integer csegcount, toIndex, csi
                         toIndex = 0
@@ -634,15 +731,20 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                             End If
                         Next csi
                         If toIndex = 0 Then
-                            js = js + caseVar + " == " + ConvertExpression(caseParts(ci), i)
+                            condstr = condstr + caseVar + " == " + ConvertExpression(caseParts(ci), i)
                         Else
                             Dim As String lvalue, rvalue
                             lvalue = ConvertExpression(Join(caseSegments(), 1, toIndex - 1, " "), i)
                             rvalue = ConvertExpression(Join(caseSegments(), toIndex + 1, -1, " "), i)
-                            js = js + "( " + caseVar + " >= " + lvalue + " && " + caseVar + " <= " + rvalue + ") "
+                            condstr = condstr + "( " + caseVar + " >= " + lvalue + " && " + caseVar + " <= " + rvalue + ") "
                         End If
                     Next ci
-                    js = js + ") {" + containers(cindex).label + ": { "
+
+                    If gotoMode Then
+                        AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!(" + condstr + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1; } });"
+                    Else
+                        js = js + "if (" + condstr + ") {" + containers(cindex).label + ": { "
+                    End If
                 End If
                 'caseCount = caseCount + 1
                 containers(pcindex).caseCount = containers(pcindex).caseCount + 1
@@ -678,13 +780,23 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).type = "FOR"
                 containers(cindex).label = GenJSLabel
                 containers(cindex).line = i
+                containers(cindex).isLoop = True
 
-                loopIndex = GenJSVar
-                js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
-                js = js + " for (" + fvar + "=" + sval + "; (" + fstep + " > 0) ? (" + fvar + " <= " + uval + ") : (" + fvar + " >= " + uval + "); " + fvar + "+=" + fstep + ") {"
-                js = js + " if (QB.halted()) { return; } "
-                js = js + loopIndex + "++; "
-                js = js + "  if (" + loopIndex + " % 100 == 0) { await QB.autoLimit(); }"
+                If gotoMode Then
+                    Dim indentstr As String
+                    indentstr = Space$((totalIndent + tempIndent) * 3)
+                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { " + fvar + " = " + sval + "; });"
+                    AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":START" + "'] = __qbjs_funcs.length;"
+                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!((" + fstep + " > 0) ? (" + fvar + " <= " + uval + ") : (" + fvar + " >= " + uval + "))) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
+                    containers(cindex).iterator = fvar + "+=" + fstep;
+                Else
+                    loopIndex = GenJSVar
+                    js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
+                    js = js + " for (" + fvar + "=" + sval + "; (" + fstep + " > 0) ? (" + fvar + " <= " + uval + ") : (" + fvar + " >= " + uval + "); " + fvar + "+=" + fstep + ") {"
+                    js = js + " if (QB.halted()) { return; } "
+                    js = js + loopIndex + "++; "
+                    js = js + "  if (" + loopIndex + " % 100 == 0) { await QB.autoLimit(); }"
+                End If
 
                 indent = 1
 
@@ -692,6 +804,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 cindex = cindex + 1
                 containers(cindex).type = "IF"
                 containers(cindex).line = i
+                containers(cindex).isLoop = False
 
                 Dim As Integer thenIndex, thenFound
                 For thenIndex = 2 To UBound(parts)
@@ -699,7 +812,13 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 Next thenIndex
                 If Not thenFound Then AddError i, "IF statement missing THEN"
 
-                js = "if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
+                If gotoMode Then
+                    containers(cindex).label = GenJSLabel
+                    containers(cindex).clabel = GenJSLabel
+                    js = "if (!(" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).clabel + "'] - 1; }"
+                Else
+                    js = "if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
+                End If
                 indent = 1
 
             ElseIf first = "ELSEIF" Then
@@ -710,15 +829,30 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
 
                 If Not thenFound Then AddError i, "ELSEIF statement missing THEN"
 
-                'js = "} else if (" + ConvertExpression(Join(parts(), 2, UBound(parts) - 1, " "), i) + ") {"
-                js = "} else if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
+                If gotoMode Then
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1; });"
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
+                    containers(cindex).clabel = GenJSLabel
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_funcs.push(async function() { if (!(" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).clabel + "'] - 1; } });"
+                Else
+                    js = "} else if (" + ConvertExpression(Join(parts(), 2, thenIndex - 1, " "), i) + ") {"
+                End If
                 tempIndent = -1
 
             ElseIf first = "ELSE" Then
-                js = "} else {"
+                If gotoMode Then
+                    js = "__qbjs_fi = __qbjs_labels['" + containers(cindex).label + "'] - 1;"
+                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length + 1;"
+                    containers(cindex).clabel = GenJSLabel
+                Else
+                    js = "} else {"
+                End If
                 tempIndent = -1
 
             ElseIf first = "NEXT" Then
+                Dim indentstr As String
+                indentstr = Space$((totalIndent + tempIndent) * 3)
+
                 If c > 1 Then
                     ReDim nparts(0) As String
                     Dim npcount As Integer
@@ -726,7 +860,13 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     npcount = ListSplit(Join(parts(), 2, -1, " "), nparts())
                     For npi = 1 To npcount
                         If CheckBlockEnd(containers(), cindex, first, i) Then
-                            js = js + "} "
+                            If gotoMode Then
+                                AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { " + containers(cindex).iterator + "; })"
+                                AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":START'] - 1; });"
+                                AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":END'] = __qbjs_funcs.length;"
+                            Else
+                                js = js + "} "
+                            End If
                             indent = -1
                             cindex = cindex - 1
                         Else
@@ -735,7 +875,13 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     Next npi
                 Else
                     If CheckBlockEnd(containers(), cindex, first, i) Then
-                        js = js + "}"
+                        If gotoMode Then
+                            AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { " + containers(cindex).iterator + "; })"
+                            AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":START'] - 1; });"
+                            AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":END'] = __qbjs_funcs.length;"
+                        Else
+                            js = js + "}"
+                        End If
                         indent = -1
                         cindex = cindex - 1
                     End If
@@ -746,7 +892,12 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     js = "QB.halt(); return;"
                 ElseIf UBound(parts) = 1 And first = "ENDIF" Then
                     If CheckBlockEnd(containers(), cindex, "ENDIF", i) Then
-                        js = js + "}"
+                        If gotoMode Then
+                            AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
+                            AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                        Else
+                            js = js + "}"
+                        End If
                         indent = -1
                         cindex = cindex - 1
                     End If
@@ -754,17 +905,30 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     second = UCase$(parts(2))
                     If second = "IF" Then
                         If CheckBlockEnd(containers(), cindex, "END IF", i) Then
-                            js = js + "}"
+                            If gotoMode Then
+                                AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).clabel + "'] = __qbjs_funcs.length;"
+                                AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                            Else
+                                js = js + "}"
+                            End If
                             indent = -1
                             cindex = cindex - 1
                         End If
                     ElseIf second = "SELECT" Then
                         If CheckBlockEnd(containers(), cindex, "END SELECT", i) Then
-                            js = " } "
+                            If gotoMode Then
+                                AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(cindex).label + "'] = __qbjs_funcs.length;"
+                            Else
+                                js = " } "
+                            End If
                             indent = -1
                             If containers(cindex).type = "CASE" Then
                                 cindex = cindex - 2
-                                js = js + " } } "
+                                If gotoMode Then
+                                    AddJSLine i, Space$((totalIndent + tempIndent) * 3) + "__qbjs_labels['" + containers(pcindex).label + "'] = __qbjs_funcs.length;"
+                                Else
+                                    js = js + " } } "
+                                End If
                             Else
                                 cindex = cindex - 1
                                 AddWarning i, "Empty SELECT CASE block"
@@ -785,7 +949,14 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 If UBound(parts) > 1 Then
                     If UCase$(parts(2)) = "JAVASCRIPT" Then
                         jsMode = True
-                        js = "//-------- BEGIN JS native code block --------"
+                        If gotoMode Then
+                            Dim indentstr As String
+                            indentstr = Space$((totalIndent + tempIndent) * 3)
+                            AddJSLine 1, indentstr + "__qbjs_funcs.push(async function() {"
+                            AddJSLine 1, indentstr + "//-------- BEGIN JS native code block --------"
+                        Else
+                            js = "//-------- BEGIN JS native code block --------"
+                        End If
                     ElseIf UCase$(parts(2)) <> "WEB" Then
                         ignoreMode = True
                     End If
@@ -796,27 +967,45 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).label = GenJSLabel
                 containers(cindex).type = "DO"
                 containers(cindex).line = i
+                containers(cindex).isLoop = True
+                containers(cindex).iterator = ""
 
-                loopIndex = GenJSVar
-                js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
+                Dim As String indentstr, condstr
+                If gotoMode Then 
+                    indentstr = Space$((totalIndent + tempIndent) * 3)
+                    AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":START" + "'] = __qbjs_funcs.length;"
+                Else
+                    loopIndex = GenJSVar
+                    js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
+                End If
 
                 If UBound(parts) > 1 Then
                     sfix = FixCondition(UCase$(parts(2)), parts(), 2, "DO ")
-
+                    condstr = ConvertExpression(Join(parts(), 3, -1, " "), i)
                     If UCase$(parts(2)) = "WHILE" Then
-                        js = js + " while (" + ConvertExpression(Join(parts(), 3, -1, " "), i) + ") {"
-                    Else
-                        js = js + " while (!(" + ConvertExpression(Join(parts(), 3, -1, " "), i) + ")) {"
+                        If gotoMode Then
+                            AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!(" + condstr + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
+                        Else
+                            js = js + " while (" + condstr + ") {"
+                        End If
+                    Else ' Assume UNTIL
+                        If gotoMode Then
+                            AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (" + condstr + ") { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
+                        Else
+                            js = js + " while (!(" + condstr + ")) {"
+                        End If
                     End If
                     containers(cindex).mode = 1
                 Else
-                    js = js + " do {"
+                    If Not gotoMode Then js = js + " do {"
                     containers(cindex).mode = 2
                 End If
                 indent = 1
-                js = js + " if (QB.halted()) { return; }"
-                js = js + loopIndex + "++; "
-                js = js + "  if (" + loopIndex + " % 100 == 0) { await QB.autoLimit(); }"
+                If Not gotoMode Then
+                    js = js + " if (QB.halted()) { return; }"
+                    js = js + loopIndex + "++; "
+                    js = js + "  if (" + loopIndex + " % 100 == 0) { await QB.autoLimit(); }"
+                End If
 
 
             ElseIf first = "WHILE" Then
@@ -824,44 +1013,94 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 containers(cindex).label = GenJSLabel
                 containers(cindex).type = "WHILE"
                 containers(cindex).line = i
+                containers(cindex).isLoop = True
+                containers(cindex).iterator = ""
 
-                loopIndex = GenJSVar
-                js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
-                js = js + " while (" + ConvertExpression(Join(parts(), 2, -1, " "), i) + ") {"
-                js = js + " if (QB.halted()) { return; }"
-                js = js + loopIndex + "++; "
-                js = js + "  if (" + loopIndex + " % 100 == 0) { await QB.autoLimit(); }"
+                If gotoMode Then
+                    Dim indentstr As String
+                    indentstr = Space$((totalIndent + tempIndent) * 3)
+                    AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":START" + "'] = __qbjs_funcs.length;"
+                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!((" + ConvertExpression(Join(parts(), 2, -1, " "), i) + "))) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
+                    containers(cindex).iterator = fvar + "+=" + fstep;
+                Else
+                    loopIndex = GenJSVar
+                    js = "var " + loopIndex + " = 0; " + containers(cindex).label + ":"
+                    js = js + " while (" + ConvertExpression(Join(parts(), 2, -1, " "), i) + ") {"
+                    js = js + " if (QB.halted()) { return; }"
+                    js = js + loopIndex + "++; "
+                    js = js + "  if (" + loopIndex + " % 100 == 0) { await QB.autoLimit(); }"
+                End If
 
                 indent = 1
 
             ElseIf first = "WEND" Then
                 If CheckBlockEnd(containers(), cindex, first, i) Then
-                    js = "}"
+                    If gotoMode Then
+                        Dim indentstr As String
+                        indentstr = Space$((totalIndent + tempIndent) * 3)
+                        AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":START'] - 1; });"
+                        AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":END'] = __qbjs_funcs.length;"
+                    Else
+                        js = "}"
+                    End If
                     cindex = cindex - 1
                     indent = -1
                 End If
 
             ElseIf first = "LOOP" Then
                 If CheckBlockEnd(containers(), cindex, first, i) Then
+                    Dim indentstr As String
+                    indentstr = Space$((totalIndent + tempIndent) * 3)
+
                     If containers(cindex).mode = 1 Then
-                        js = "}"
+                        If Not gotoMode Then js = "}"
                     Else
                         sfix = FixCondition(UCase$(parts(2)), parts(), 2, "LOOP ")
 
-                        js = "} while (("
                         If UBound(parts) < 2 Then
-                            js = js + "1));"
+                            If Not gotoMode Then js = "} while (1);"
                         Else
-                            If UCase$(parts(2)) = "UNTIL" Then js = "} while (!("
-                            js = js + ConvertExpression(Join(parts(), 3, UBound(parts), " "), i) + "))"
+                            Dim condstr As String
+                            condstr = ConvertExpression(Join(parts(), 3, UBound(parts), " "), i)
+                            If UCase$(parts(2)) = "UNTIL" Then
+                                If gotoMode Then
+                                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (" + condstr + ") { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
+                                Else 
+                                    js = "} while (!(" + condstr + "));"
+                                End If
+                            Else ' Assume WHILE
+                                If gotoMode Then
+                                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!(" + condstr + ")) { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
+                                Else
+                                    js = "} while (" + condstr + ");"
+                                End If
+                            End If
                         End If
+                    End If
+                    If gotoMode Then
+                        AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":START'] - 1; });"
+                        AddJSLine i, indentstr + "__qbjs_labels['" + containers(cindex).label + ":END'] = __qbjs_funcs.length;"
                     End If
                     cindex = cindex - 1
                     indent = -1
                 End If
 
             ElseIf first = "_CONTINUE" Or first = "CONTINUE" Then
-                js = "continue;"
+                Dim As Integer curidx, cifound
+                curidx = cindex
+                While curidx > 0
+                    If containers(curidx).isLoop Then
+                        cifound = True
+                        If gotoMode Then
+                            js = containers(curidx).iterator + "; __qbjs_fi = __qbjs_labels['" + containers(curidx).label + ":START'] - 1;"
+                        Else
+                            js = "continue;"
+                        End If
+                        Exit While
+                    End If
+                    curidx = curidx - 1
+                Wend
+                If Not cifound Then AddError i, "CONTINUE outside DO...LOOP/FOR...NEXT/WHILE...WEND block"
 
             ElseIf first = "EXIT" Then
                 second = ""
@@ -881,7 +1120,19 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                         End If
                     Next lli
                     If lli > 0 Then
-                        js = "break " + containers(lli).label + ";"
+                        If gotoMode Then
+                            If containers(lli).isLoop Then
+                                js = "__qbjs_fi = __qbjs_labels['" + containers(lli).label + ":END'] - 1;"
+                            Else
+                                If containers(lli).type = "SELECT" Or Not containers(lli-1).everyCase Then
+                                    js = "__qbjs_fi = __qbjs_labels['" + containers(lli-1).label + "'] - 1;"
+                                Else
+                                    js = "__qbjs_fi = __qbjs_labels['" + containers(lli).label + "'] - 1;"
+                                End If
+                            End If
+                        Else
+                            js = "break " + containers(lli).label + ";"
+                        End If
                     Else
                         AddError i, "EXIT " + second + " without " + second
                     End If
@@ -1000,7 +1251,10 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
             End If
 
             If (indent < 0) Then totalIndent = totalIndent + indent
-            If js <> "" Then AddJSLine i, String.PadStart("", (totalIndent + tempIndent) * 3, " ") + js
+            If js <> "" Then
+                If gotoMode AndAlso Left$(js, 2) <> "//" Then js = "__qbjs_funcs.push(async function() { " + js + " });" 
+                AddJSLine i, String.PadStart("", (totalIndent + tempIndent) * 3, " ") + js
+            End If
             If (indent > 0) Then totalIndent = totalIndent + indent
 
         End If
@@ -1011,6 +1265,16 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         AddError containers(cindex).line, containers(cindex).type + " without " + EndPhraseFor(containers(cindex).type)
     End If
 
+    If gotoMode Then
+        AddJSLine 0, "   var __qbjs_li = 0;"
+        AddJSLine 0, "   for (__qbjs_fi = 0; __qbjs_fi < __qbjs_funcs.length; __qbjs_fi++) {"
+        AddJSLine 0, "      if (__qbjs_li++ % 1000 == 0) { await QB.autoLimit(); }"
+        AddJSLine 0, "      if (__qbjs_li >= Number.MAX_SAFE_INTEGER) { __qbjs_li = 0; }"
+        AddJSLine 0, "      if (QB.halted()) { return; }"
+        AddJSLine 0, "      await __qbjs_funcs[__qbjs_fi]();"
+        AddJSLine 0, "   }"
+    End If
+    gotoMode = False
 End Sub
 
 Function GetParenDepth (text As String)
@@ -2124,7 +2388,13 @@ Function GenJSLabel$
 End Function
 
 Function GenJSName$
-    GenJSName$ = String.Trim(Str$(_Round(Rnd * 10000000)))
+    Static i As Integer
+    If i < 1 Then i = 1
+    'Dim As Integer i
+    'While i <=0: i = _Round(Rnd * 10000000): Wend
+    'GenJSName$ = String.Trim(Str$(_Round(Rnd * 10000000)))
+    GenJSName$ = String.PadStart(Hex$(i), 10, "0")
+    i = i + 1
 End Function
 
 Function FindParamChar (s As String, ch As String)
@@ -2287,7 +2557,11 @@ Function DeclareVar$ (parts() As String, lineNumber As Integer)
                 bvar.name = vname
             End If
 
-            js = RegisterVar(bvar, js, isGlobal, isStatic, bPreserve, arraySize, lineNumber)
+            If gotoMode AndAlso Not isGlobal AndAlso Not isStatic Then
+                RegisterImplicitVar bvar.name, bvar.type, arraySize, lineNumber
+            Else
+                js = RegisterVar(bvar, js, isGlobal, isStatic, bPreserve, arraySize, lineNumber)
+            End If
         Next i
 
 
@@ -2332,7 +2606,11 @@ Function DeclareVar$ (parts() As String, lineNumber As Integer)
                 arraySize = ""
             End If
 
-            js = RegisterVar(bvar, js, isGlobal, isStatic, bPreserve, arraySize, lineNumber)
+            If gotoMode AndAlso Not isGlobal AndAlso Not isStatic Then
+                RegisterImplicitVar bvar.name, bvar.type, arraySize, lineNumber
+            Else
+                js = RegisterVar(bvar, js, isGlobal, isStatic, bPreserve, arraySize, lineNumber)
+            End If
         Next i
     End If
 
@@ -3288,12 +3566,18 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
             ReDim _Preserve As Label dataLabels(index)
             dataLabels(index).text = Left$(UCase$(words(1)), Len(words(1)) - 1)
             dataLabels(index).index = UBound(dataArray)
+            AddLine lineIndex, "$$$" + dataLabels(index).text
             Exit Function
         End If
     End If
-    If UCase$(words(1)) = "DATA" Then
+    If UCase$(words(1)) = "DATA" OrElse _
+       (wcount > 1 AndAlso UCase$(words(2)) = "DATA" AndAlso Sys.Call(Number.isInteger, , +words(1))) Then
         Dim dstr As String
-        dstr = Join(words(), 2, -1, " ")
+        If words(1) = "DATA" Then
+            dstr = Join(words(), 2, -1, " ")
+        Else
+            dstr = Join(words(), 3, -1, " ")
+        End If
         Dim dcount As Integer
         ReDim As String de(0)
         dcount = ListSplit(dstr, de())
@@ -3307,11 +3591,13 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
     End If
 
     ' Step 4: Determine whether this line contains a single line if/then or if/then/else statement
-    Dim As Integer ifIdx, thenIdx, elseIdx
+    Dim As Integer ifIdx, thenIdx, elseIdx, gotoIdx
     For i = 1 To wcount
         word = UCase$(words(i))
         If word = "IF" Then
             ifIdx = i
+        ElseIf word = "GOTO" AndAlso gotoIdx = 0 Then
+            gotoIdx = i
         ElseIf word = "THEN" Then
             thenIdx = i
         ElseIf word = "ELSE" Then
@@ -3319,15 +3605,30 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
         End If
     Next i
 
+    ' If this is just a line number prefix then keep the line number
+    If ifIdx = 2 AndAlso Sys.Call(Number.isInteger, , +words(ifIdx - 1)) Then ifIdx = 1
+
     ' If there is content before the IF, split it into individual lines
     If ifIdx > 1 Then
         ' Unless it is an END IF
         If UCase$(words(ifIdx - 1)) <> "END" Then
             AddSubLines lineIndex, Join(words(), 1, ifIdx - 1, " ")
+            Exit Sub
         End If
     End If
 
+    ' See if the "IF [condition] GOTO [line number or label]" syntax is used
+    If ifIdx > 0 AndAlso thenIdx = 0 AndAlso gotoIdx > 0 AndAlso gotoIdx < wcount AndAlso (elseIdx = 0 OrElse gotoIdx < elseIdx) Then
+        ' insert the "silent Then"
+        words(gotoIdx) = "THEN"
+        words(gotoIdx + 1) = "GOTO " + words(gotoIdx + 1)
+        thenIdx = gotoIdx
+    End If
+
     If thenIdx > 0 And thenIdx < wcount Then
+        If wcount = thenIdx + 1 AndAlso Sys.Call(Number.isInteger, , +words(thenIdx + 1)) Then
+            words(thenIdx+1) = "GOTO " + words(thenIdx + 1)
+        End If
         AddLine lineIndex, Join(words(), ifIdx, thenIdx, " ")
         If elseIdx > 0 Then
             AddSubLines lineIndex, Join(words(), thenIdx + 1, elseIdx - 1, " ")
