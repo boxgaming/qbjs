@@ -1064,7 +1064,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                             condstr = ConvertExpression(Join(parts(), 3, UBound(parts), " "), i)
                             If UCase$(parts(2)) = "UNTIL" Then
                                 If gotoMode Then
-                                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (!" + condstr + ") { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
+                                    AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { if (" + condstr + ") { __qbjs_fi = __qbjs_labels['" + containers(cindex).label + ":END'] - 1; }});"
                                 Else 
                                     js = "} while (!(" + condstr + "));"
                                 End If

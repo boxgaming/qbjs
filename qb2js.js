@@ -1904,7 +1904,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                      condstr = (await func_ConvertExpression( (await func_Join( parts ,    3,   (QB.func_UBound(  parts)) ,   " ")) ,    i));
                      if ((QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  ==  "UNTIL" ) {
                         if ( gotoMode) {
-                           await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { if (!"  +  condstr + ") { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + ":END'] - 1; }});");
+                           await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { if ("  +  condstr + ") { __qbjs_fi = __qbjs_labels['"  + QB.arrayValue(containers, [ cindex]).value .label + ":END'] - 1; }});");
                         } else {
                            js = "} while (!("  +  condstr + "));";
                         }
