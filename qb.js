@@ -3968,7 +3968,7 @@ var QB = new function() {
             s = s.substring(0, 1);
         }
         else {
-            s = String.fromCharCode(s);
+            s = QB.func_Chr(s);
         }
         return "".padStart(ccount, s);
     };
