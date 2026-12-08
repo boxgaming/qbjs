@@ -4136,6 +4136,10 @@ var QB = new function() {
         return String(value);
     };
 
+    this.sub_Wait = async function(portNumber, andExpression, xorExpression) {
+        await this.sub__Limit(60);
+    };
+
     this.sub_Window = function(screenSwitch, x0, y0, x1, y1) {
         var screen = _images[_activeImage];
         var orientY, factorX, factorY;

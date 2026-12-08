@@ -6087,6 +6087,7 @@ if (QB.halted()) { return; };
    await sub_AddQBMethod( "FUNCTION" ,   "UCase$" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "Val" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "Varptr" ,    False);
+   await sub_AddQBMethod( "SUB" ,   "Wait" ,    True);
    await sub_AddQBMethod( "SUB" ,   "Window" ,    False);
    await sub_AddQBMethod( "SUB" ,   "Write" ,    True);
    await sub_AddQBMethod( "SUB" ,   "IncludeJS" ,    True);

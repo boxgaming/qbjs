@@ -5296,6 +5296,7 @@ Sub InitQBMethods
     AddQBMethod "FUNCTION", "UCase$", False
     AddQBMethod "FUNCTION", "Val", False
     AddQBMethod "FUNCTION", "Varptr", False
+    AddQBMethod "SUB", "Wait", True
     AddQBMethod "SUB", "Window", False
     AddQBMethod "SUB", "Write", True
 
