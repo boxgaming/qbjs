@@ -1251,7 +1251,9 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
             End If
 
             If (indent < 0) Then totalIndent = totalIndent + indent
-            If js <> "" Then
+            If js = undefined Then
+                AddJSLine i, "// Parser Warning: js is undefined on line " + lines(i).line + ": [" + lines(i).text + "]"
+            ElseIf js <> "" Then
                 If gotoMode AndAlso Left$(js, 2) <> "//" Then js = "__qbjs_funcs.push(async function() { " + js + " });" 
                 AddJSLine i, String.PadStart("", (totalIndent + tempIndent) * 3, " ") + js
             End If

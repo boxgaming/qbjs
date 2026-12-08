@@ -2086,7 +2086,9 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
          if (( indent < 0) ) {
             totalIndent = Math.round(  totalIndent +  indent );
          }
-         if ( js !=  "" ) {
+         if ( js ==   undefined) {
+            await sub_AddJSLine(  i,   "// Parser Warning: js is undefined on line "  + QB.arrayValue(lines, [ i]).value .line + ": ["  + QB.arrayValue(lines, [ i]).value .text + "]");
+         } else if ( js !=  "" ) {
             if ( gotoMode && (QB.func_Left(  js,    2))  !=  "//" ) {
                js = "__qbjs_funcs.push(async function() { "  +  js + " });";
             }
