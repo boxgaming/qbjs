@@ -1417,6 +1417,9 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
          }
       } else {
          await sub_CheckParen( QB.arrayValue(lines, [ i]).value .text,    i);
+         if ( first ==  "REM" ) {
+            continue;
+         }
          if ((QB.func_Left(  first,    3))  ==  "$$$" ) {
             var lbl = '';  /* STRING */ 
             lbl = (QB.func_Mid(  first,    4));
@@ -3428,6 +3431,14 @@ var DeclareVar = null;
          }
          if ( gotoMode && ~ isGlobal && ~ isStatic) {
             await sub_RegisterImplicitVar(  bvar.name,    bvar.type,    arraySize,    lineNumber);
+            var fvar = {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0};  /* VARIABLE */ 
+            var varExists = 0;  /* SINGLE */ 
+            varExists = (await func_FindVariable(  bvar.name,    fvar,    bvar.isArray));
+            if ( bvar.isArray) {
+               js =  js + "QB.resizeArray("  +  fvar.jsname + ", ["  + (await func_FormatArraySize(  arraySize,    lineNumber))  + "], "  + (await func_InitTypeValue(  fvar.type,    lineNumber))  + ", "  +  bPreserve + "); ";
+            } else {
+               js =  js +  fvar.jsname + " = "  + (await func_InitTypeValue(  fvar.type,    lineNumber))  + "; ";
+            }
          } else {
             js = (await func_RegisterVar(  bvar,    js,    isGlobal,    isStatic,    bPreserve,    arraySize,    lineNumber));
          }
@@ -3468,6 +3479,14 @@ var DeclareVar = null;
          }
          if ( gotoMode && ~ isGlobal && ~ isStatic) {
             await sub_RegisterImplicitVar(  bvar.name,    bvar.type,    arraySize,    lineNumber);
+            var fvar = {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0};  /* VARIABLE */ 
+            var varExists = 0;  /* SINGLE */ 
+            varExists = (await func_FindVariable(  bvar.name,    fvar,    bvar.isArray));
+            if ( bvar.isArray) {
+               js =  js + "QB.resizeArray("  +  fvar.jsname + ", ["  + (await func_FormatArraySize(  arraySize,    lineNumber))  + "], "  + (await func_InitTypeValue(  fvar.type,    lineNumber))  + ", "  +  bPreserve + "); ";
+            } else {
+               js =  js +  fvar.jsname + " = "  + (await func_InitTypeValue(  fvar.type,    lineNumber))  + "; ";
+            }
          } else {
             js = (await func_RegisterVar(  bvar,    js,    isGlobal,    isStatic,    bPreserve,    arraySize,    lineNumber));
          }

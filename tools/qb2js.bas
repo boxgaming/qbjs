@@ -563,6 +563,11 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         Else
             CheckParen lines(i).text, i
 
+            If first = "REM" Then
+                ' skip the comment
+                Continue
+            End If
+
             If Left$(first, 3) = "$$$" Then
                 Dim lbl As String
                 lbl = Mid$(first, 4)
@@ -2561,6 +2566,13 @@ Function DeclareVar$ (parts() As String, lineNumber As Integer)
 
             If gotoMode AndAlso Not isGlobal AndAlso Not isStatic Then
                 RegisterImplicitVar bvar.name, bvar.type, arraySize, lineNumber
+                Dim fvar As Variable
+                Dim varExists: varExists = FindVariable(bvar.name, fvar, bvar.isArray)
+                If bvar.isArray Then
+                    js = js + "QB.resizeArray(" + fvar.jsname + ", [" + FormatArraySize(arraySize, lineNumber) + "], " + InitTypeValue(fvar.type, lineNumber) + ", " + bPreserve + "); "
+                Else
+                    js = js + fvar.jsname + " = " + InitTypeValue(fvar.type, lineNumber) + "; "
+                End If
             Else
                 js = RegisterVar(bvar, js, isGlobal, isStatic, bPreserve, arraySize, lineNumber)
             End If
@@ -2610,6 +2622,13 @@ Function DeclareVar$ (parts() As String, lineNumber As Integer)
 
             If gotoMode AndAlso Not isGlobal AndAlso Not isStatic Then
                 RegisterImplicitVar bvar.name, bvar.type, arraySize, lineNumber
+                Dim fvar As Variable
+                Dim varExists: varExists = FindVariable(bvar.name, fvar, bvar.isArray)
+                If bvar.isArray Then
+                    js = js + "QB.resizeArray(" + fvar.jsname + ", [" + FormatArraySize(arraySize, lineNumber) + "], " + InitTypeValue(fvar.type, lineNumber) + ", " + bPreserve + "); "
+                Else
+                    js = js + fvar.jsname + " = " + InitTypeValue(fvar.type, lineNumber) + "; "
+                End If
             Else
                 js = RegisterVar(bvar, js, isGlobal, isStatic, bPreserve, arraySize, lineNumber)
             End If
