@@ -188,10 +188,16 @@ var QB = new function() {
     this.RANDOM = Symbol("RANDOM");
     this.OFF = Symbol("OFF");
     this.ON = Symbol("ON");
+    this.XOR = Symbol("XOR");
+    this.PSET = Symbol("PSET");
+    this.PRESET = Symbol("PRESET");
+    this.OR = Symbol("OR");
+    this.AND = Symbol("AND");
 
     var _activeImage = 0;
     var _bgColor = null; 
-    var _colormap = [];
+    var _colormap = [256];
+    var _revcolormap = {};
     var _currScreenImage = null;
     var _dataBulk = [];
     var _dataLabelMap;
@@ -3672,6 +3678,265 @@ var QB = new function() {
         }
     };
 
+    // GET (graphics statement)
+    this.sub_GGet = function(sstep, sx, sy, estep, ex, ey, garray, gidx, offscreenColor) {
+        sx = Math.round(sx);
+        sy = Math.round(sy);
+        ex = Math.round(ex);
+        ey = Math.round(ey);
+        /*console.log("sstep:          " + sstep + 
+                  "\nsx:             " + sx +
+                  "\nsy:             " + sy +
+                  "\nestep:          " + estep +
+                  "\nex:             " + ex +
+                  "\ney:             " + ey +
+                  "\ngarray:         " + garray +
+                  "\ngidx:           " + gidx +
+                  "\noffscreenColor: " + offscreenColor);*/
+
+        var screen = _images[_activeImage];
+        _flushScreenCache(screen);
+
+        if (sstep) {
+            if (_windowAspect[0] != false) {
+                screen.lastX = windowUnContendX(screen.lastX, screen.canvas.width);
+                screen.lastY = windowUnContendY(screen.lastY, screen.canvas.height);
+            }
+            sx = screen.lastX + sx;
+            sy = screen.lastY + sy;
+        } 
+
+        if (sx == undefined) {
+            if (_windowAspect[0] != false) {
+                screen.lastX = windowUnContendX(screen.lastX, screen.canvas.width);
+                screen.lastY = windowUnContendY(screen.lastY, screen.canvas.height);
+            }
+            sx = screen.lastX;
+            sy = screen.lastY;
+        }
+        screen.lastX = sx;
+        screen.lastY = sy;
+
+        if (estep) {
+            ex = screen.lastX + ex;
+            ey = screen.lastY + ey;
+        } 
+
+        if (_windowAspect[0] != false) {
+            ex = windowContendX(ex, screen.canvas.width);
+            sx = windowContendX(sx, screen.canvas.width);
+            ey = windowContendY(ey, screen.canvas.height);
+            sy = windowContendY(sy, screen.canvas.height);
+        }
+
+        screen.lastX = ex;
+        screen.lastY = ey;
+
+        // query each pixel value
+        var pixels = [];
+        for (var y = sy; y <= ey; y++) {
+            for (var x = sx; x <= ex; x++) {
+                var c = _revcolormap[this.func_Point(x, y)];
+                if (c == undefined) { c = offscreenColor; }
+                pixels.push(c);
+            }
+        }
+
+        var result = _toQBasicIntegerArray(pixels, ex-sx+1, ey-sy+1, screen);
+        // TODO: error checking on dest array size?
+        for (var i=0; i < result.length; i++) {
+            QB.arrayValue(garray, [gidx + i]).value = result[i];
+        }
+    };
+
+    // PUT (graphics statement)
+    this.sub_GPut = function(sstep, sx, sy, garray, gidx, mode, clip, omitColor) {
+        sx = Math.round(sx);
+        sy = Math.round(sy);
+        /*console.log("sstep:     " + sstep + 
+                  "\nsx:        " + sx +
+                  "\nsy:        " + sy +
+                  "\ngarray:    " + garray +
+                  "\ngidx:      " + gidx +
+                  "\nmode:      " + mode.toString() +
+                  "\nclip:      " + clip +
+                  "\nomitColor: " + omitColor);*/
+
+        var screen = _images[_activeImage];
+        _flushScreenCache(_images[_activeImage]);
+
+        if (sstep) {
+            if (_windowAspect[0] != false) {
+                screen.lastX = windowUnContendX(screen.lastX, screen.canvas.width);
+                screen.lastY = windowUnContendY(screen.lastY, screen.canvas.height);
+            }
+            sx = screen.lastX + sx;
+            sy = screen.lastY + sy;
+        } 
+
+        if (sx == undefined) {
+            if (_windowAspect[0] != false) {
+                screen.lastX = windowUnContendX(screen.lastX, screen.canvas.width);
+                screen.lastY = windowUnContendY(screen.lastY, screen.canvas.height);
+            }
+            sx = screen.lastX;
+            sy = screen.lastY;
+        }
+        screen.lastX = sx;
+        screen.lastY = sy;
+        
+        var ivalues = [];
+        for (var i=gidx; i <= QB.func_UBound(garray); i++) {
+            ivalues.push(QB.arrayValue(garray, [i]).value);
+        }
+
+        var result = _fromQBasicIntegerArray(ivalues, screen);
+
+        var i=0;
+        for (var y=sy; y < sy + result.height; y++) {
+            for (var x=sx; x < sx + result.width; x++) {
+                QB.sub_PSet(false, x, y, result.pixels[i]);
+                i++;
+            }
+        }
+    };
+
+    function _toQBasicIntegerArray(pixels, width, height, image) {
+        const bitsPerPixelPerPlane = image.sbits;
+        const planes = image.splanes;
+
+        if (pixels.length !== width * height) {
+            throw new Error("Pixel array size does not match dimensions.");
+        }
+
+        const rowBytes = Math.ceil(
+            (width * bitsPerPixelPerPlane) / 8
+        );
+
+        const dataSize = rowBytes * planes * height;
+        const buffer = new Uint8Array(4 + dataSize);
+
+        // QBasic GET header: dimensions expressed in bits.
+        const xBits = width * bitsPerPixelPerPlane;
+
+        buffer[0] = xBits & 0xFF;
+        buffer[1] = (xBits >> 8) & 0xFF;
+        buffer[2] = height & 0xFF;
+        buffer[3] = (height >> 8) & 0xFF;
+
+        let offset = 4;
+
+        // Store each scanline, with each color plane
+        // represented separately.
+        for (let y = 0; y < height; y++) {
+            for (let plane = 0; plane < planes; plane++) {
+
+                const row = new Uint8Array(rowBytes);
+
+                for (let x = 0; x < width; x++) {
+                    const color = pixels[y * width + x];
+
+                    // Extract the bits belonging to this plane.
+                    const planeValue =
+                        (color >> (plane * bitsPerPixelPerPlane)) &
+                        ((1 << bitsPerPixelPerPlane) - 1);
+
+                    const bitPosition = x * bitsPerPixelPerPlane;
+                    const byteIndex = Math.floor(bitPosition / 8);
+                    const bitOffset = bitPosition % 8;
+
+                    // Pack pixels from most significant bit to
+                    // least significant bit.
+                    row[byteIndex] |=
+                        planeValue <<
+                        (8 - bitsPerPixelPerPlane - bitOffset);
+                }
+
+                buffer.set(row, offset);
+                offset += rowBytes;
+            }
+        }
+
+        const result = new Int16Array(Math.ceil(buffer.length / 2));
+
+        for (let i = 0; i < buffer.length; i += 2) {
+            const low = buffer[i];
+            const high = (i + 1 < buffer.length) ? buffer[i + 1] : 0;
+            const value = low | (high << 8);
+
+            // Convert to signed 16-bit representation.
+            result[i / 2] = value > 32767 ? value - 65536 : value;
+        }
+
+        return result;
+    }
+
+    function _fromQBasicIntegerArray(qbasicArray, image) {
+        const bitsPerPixelPerPlane = image.sbits;
+        const planes = image.splanes;
+
+        // Convert signed 16-bit integers back to bytes.
+        const bytes = new Uint8Array(qbasicArray.length * 2);
+
+        for (let i = 0; i < qbasicArray.length; i++) {
+            const value = qbasicArray[i] & 0xFFFF;
+
+            bytes[i * 2] = value & 0xFF;
+            bytes[i * 2 + 1] = (value >> 8) & 0xFF;
+        }
+
+        // Read QBasic GET header.
+        const xBits = bytes[0] | (bytes[1] << 8);
+        const width = xBits / bitsPerPixelPerPlane;
+        const height = bytes[2] | (bytes[3] << 8);
+
+        if (!Number.isInteger(width) || width <= 0 || height <= 0) {
+            throw new Error("Invalid QBasic image dimensions.");
+        }
+
+        const rowBytes = Math.ceil(
+            (width * bitsPerPixelPerPlane) / 8
+        );
+
+        const expectedSize = 4 + rowBytes * planes * height;
+
+        if (bytes.length < expectedSize) {
+            throw new Error("QBasic image buffer is incomplete.");
+        }
+
+        const pixels = new Uint8Array(width * height);
+        let offset = 4;
+
+        // Reconstruct indexed color values.
+        for (let y = 0; y < height; y++) {
+            for (let plane = 0; plane < planes; plane++) {
+
+                for (let x = 0; x < width; x++) {
+                    const bitPosition = x * bitsPerPixelPerPlane;
+                    const byteIndex = offset + Math.floor(bitPosition / 8);
+                    const bitOffset = bitPosition % 8;
+
+                    const shift = 8 - bitsPerPixelPerPlane - bitOffset;
+
+                    const planeValue =
+                        (bytes[byteIndex] >> shift) &
+                        ((1 << bitsPerPixelPerPlane) - 1);
+
+                    pixels[y * width + x] |=
+                        planeValue << (plane * bitsPerPixelPerPlane);
+                }
+
+                offset += rowBytes;
+            }
+        }
+
+        return {
+            width,
+            height,
+            pixels
+        };
+    }
+
     this.sub_Read = function(values) {
         for (var i=0; i < values.length; i++) {
             values[i] = _dataBulk[_readCursorPosition];
@@ -3796,8 +4061,32 @@ var QB = new function() {
         _images[0].mode = screenMode;
 
         _screenDiagInv = 1/Math.sqrt(_images[0].canvas.width*_images[0].canvas.width + _images[0].canvas.height*_images[0].canvas.height);
-        
+      
         // initialize the graphics
+        switch (screenMode) {
+            case 1:
+                _images[0].sbits = 2;
+                _images[0].splanes = 1;
+                break;
+            case 2: case 11:
+                _images[0].sbits = 1;
+                _images[0].splanes = 1;
+            case 7: case 8: case 9: case 12:
+                _images[0].sbits = 1;
+                _images[0].splanes = 4;
+                break;
+            case 10:
+                _images[0].sbits = 1;
+                _images[0].splanes = 2;
+            case 13: case 256:
+                _images[0].sbits = 8;
+                _images[0].splanes = 1;
+                break;
+            default:
+                _images[0].sbits = 32;
+                _images[0].splanes = 1;
+        }
+   
         if (screenMode <= 13 || screenMode == 256) {
             if (screenMode < 2) {
                 _fgColor = _color(7);
@@ -4821,6 +5110,9 @@ var QB = new function() {
         _colormap[253] = _rgb(0, 0, 0);
         _colormap[254] = _rgb(0, 0, 0);
         _colormap[255] = _rgb(0, 0, 0);
+        for (var i=0; i < _colormap.length; i++) {
+            _revcolormap[_colormap[i].toNumber()] = i;
+        }
     }
 
     function _initCharMap() {

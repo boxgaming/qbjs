@@ -2486,35 +2486,107 @@ var ConvertPut = null;
    var parts = QB.initArray([{l:0,u: 0}], '');  /* STRING */ 
    var argc = 0;  /* INTEGER */ 
    argc = Math.round( (await func_ListSplit(  args,   parts)) );
-   if ( argc < 3) {
-      await sub_AddWarning(  lineNumber,   "Syntax error");
-      return ConvertPut;
-   }
-   var fh = '';  /* STRING */ var position = '';  /* STRING */ var vname = '';  /* STRING */ 
-   fh = (await String.func_Trim( QB.arrayValue(parts, [ 1]).value));
-   position = (await String.func_Trim( QB.arrayValue(parts, [ 2]).value));
-   vname = (await String.func_Trim( QB.arrayValue(parts, [ 3]).value));
-   vname = (await String.func_Replace(  vname,   "()" ,   ""));
-   fh = (await String.func_Replace(  fh,   "#" ,   ""));
-   if ( position ==  "" ) {
-      position = "undefined";
-   }
-   var v = {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0};  /* VARIABLE */ 
-   if (~(await func_FindVariable(  vname,    v,    False)) ) {
-      if (~(await func_FindVariable(  vname,    v,    True)) ) {
-         await sub_AddWarning(  lineNumber,   "Invalid variable '"  +  vname + "'");
+   var first = '';  /* STRING */ 
+   first = (await String.func_Trim( (QB.func_UCase( QB.arrayValue(parts, [ 1]).value))));
+   if ((await String.func_StartsWith(  first,   "("))  || (await String.func_StartsWith(  first,   "STEP")) ) {
+      var arrayName = '';  /* STRING */ var arrayIndex = '';  /* STRING */ 
+      var pidx = 0;  /* INTEGER */ var peidx = 0;  /* INTEGER */ 
+      pidx = Math.round( (QB.func_InStr( QB.arrayValue(parts, [ 2]).value ,   "(")) );
+      if ( pidx) {
+         peidx = Math.round( (QB.func_InStr(  pidx,   QB.arrayValue(parts, [ 2]).value ,   ")")) );
+         if ( peidx ==   0) {
+            ConvertPut = "// graphics "  +  m.name + " syntax error - missing closing paren "  +  peidx;
+            await sub_AddWarning(  lineNumber,   "Syntax Error");
+            return ConvertPut;
+         }
+         arrayIndex = (await String.func_Trim( (QB.func_Mid( QB.arrayValue(parts, [ 2]).value ,    pidx +  1,    peidx -  pidx -  1))));
+         if ( arrayIndex ==  "" ) {
+            arrayIndex = "0";
+         } else {
+            arrayIndex = (await func_ConvertExpression(  arrayIndex,    lineNumber));
+         }
+         arrayName = (await String.func_Trim( (QB.func_Mid( QB.arrayValue(parts, [ 2]).value ,    1,    pidx -  1))));
+      } else {
+         arrayIndex = "0";
+         arrayName = (await String.func_Trim( QB.arrayValue(parts, [ 2]).value));
+      }
+      var v = {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0};  /* VARIABLE */ 
+      if (~(await func_FindVariable(  arrayName,    v,    True)) ) {
+         await sub_AddError(  lineNumber,   "Missing or invalid array");
+         ConvertPut = "";
          return ConvertPut;
       }
-   }
-   if ( m.name ==  "Put" ) {
-      ConvertPut = (await func_CallMethod(  m))  + "("  +  fh + ", "  +  position + ", '"  +  v.type + "', "  +  v.jsname + ");";
+      if ( m.name ==  "Get" ) {
+         var offscreenColor = '';  /* STRING */ 
+         offscreenColor = "0";
+         if ((QB.func_UBound(  parts))  > 2) {
+            offscreenColor = (await func_ConvertExpression( QB.arrayValue(parts, [ 3]).value));
+         }
+         m.jsname = "QB.sub_GGet";
+         ConvertPut = (await func_CallMethod(  m))  + "("  + (await func_ConvertCoordParam( QB.arrayValue(parts, [ 1]).value ,    True,    lineNumber))  + ", "  +  v.jsname + ", "  +  arrayIndex + ", "  +  offscreenColor + ");";
+         m.jsname = "QB.sub_Get";
+      } else {
+         var mode = '';  /* STRING */ var clip = '';  /* STRING */ var omitColor = '';  /* STRING */ 
+         clip = "false";
+         if ((QB.func_UBound(  parts))  > 2) {
+            mode = (QB.func_UCase( (await String.func_Trim( QB.arrayValue(parts, [ 3]).value))));
+            if ((QB.func_InStr(  mode,   "_CLIP")) ) {
+               clip = "true";
+               mode = (await String.func_Trim( (await String.func_Replace(  mode,   "_CLIP" ,   ""))));
+            } else if ((QB.func_InStr(  mode,   "CLIP")) ) {
+               clip = "true";
+               mode = (await String.func_Trim( (await String.func_Replace(  mode,   "CLIP" ,   ""))));
+            }
+            if ( mode ==  "XOR"  ||  mode ==  "PSET"  ||  mode ==  "PRESET"  ||  mode ==  "OR"  ||  mode ==  "AND" ) {
+               mode = "QB."  +  mode;
+            } else {
+               await sub_AddError(  lineNumber,   "Invalid mode for PUT, expected [XOR|PSET|PRESET|OR|AND]");
+               ConvertPut = "";
+               return ConvertPut;
+            }
+         } else {
+            mode = "QB.XOR";
+         }
+         omitColor = "undefined";
+         if ((QB.func_UBound(  parts))  > 3) {
+            omitColor = (await func_ConvertExpression( QB.arrayValue(parts, [ 4]).value ,    lineNumber));
+         }
+         m.jsname = "QB.sub_GPut";
+         ConvertPut = (await func_CallMethod(  m))  + "("  + (await func_ConvertCoordParam( QB.arrayValue(parts, [ 1]).value ,    False,    lineNumber))  + ", "  +  v.jsname + ", "  +  arrayIndex + ", "  +  mode + ", "  +  clip + ", "  +  omitColor + ");";
+         m.jsname = "QB.sub_Put";
+      }
    } else {
-      var js = '';  /* STRING */ var varobj = '';  /* STRING */ 
-      varobj = await func_GenJSVar();
-      js = "var "  +  varobj + " = { value: "  +  v.jsname + " }; ";
-      js =  js + (await func_CallMethod(  m))  + "("  +  fh + ", "  +  position + ", '"  +  v.type + "', "  +  varobj + "); ";
-      js =  js +  v.jsname + " = "  +  varobj + ".value;";
-      ConvertPut =  js;
+      if ( argc < 3) {
+         await sub_AddWarning(  lineNumber,   "Syntax error");
+         ConvertPut = "// Syntax error - too many parameters";
+         return ConvertPut;
+      }
+      var fh = '';  /* STRING */ var position = '';  /* STRING */ var vname = '';  /* STRING */ 
+      fh = (await String.func_Trim( QB.arrayValue(parts, [ 1]).value));
+      position = (await String.func_Trim( QB.arrayValue(parts, [ 2]).value));
+      vname = (await String.func_Trim( QB.arrayValue(parts, [ 3]).value));
+      vname = (await String.func_Replace(  vname,   "()" ,   ""));
+      fh = (await String.func_Replace(  fh,   "#" ,   ""));
+      if ( position ==  "" ) {
+         position = "undefined";
+      }
+      var v = {type:'',name:'',jsname:'',isConst:0,isArray:0,arraySize:0,typeId:0};  /* VARIABLE */ 
+      if (~(await func_FindVariable(  vname,    v,    False)) ) {
+         if (~(await func_FindVariable(  vname,    v,    True)) ) {
+            await sub_AddWarning(  lineNumber,   "Invalid variable '"  +  vname + "'");
+            return ConvertPut;
+         }
+      }
+      if ( m.name ==  "Put" ) {
+         ConvertPut = (await func_CallMethod(  m))  + "("  +  fh + ", "  +  position + ", '"  +  v.type + "', "  +  v.jsname + ");";
+      } else {
+         var js = '';  /* STRING */ var varobj = '';  /* STRING */ 
+         varobj = await func_GenJSVar();
+         js = "var "  +  varobj + " = { value: "  +  v.jsname + " }; ";
+         js =  js + (await func_CallMethod(  m))  + "("  +  fh + ", "  +  position + ", '"  +  v.type + "', "  +  varobj + "); ";
+         js =  js +  v.jsname + " = "  +  varobj + ".value;";
+         ConvertPut =  js;
+      }
    }
 return ConvertPut;
 }

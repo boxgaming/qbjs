@@ -1666,39 +1666,116 @@ Function ConvertPut$ (m As Method, args As String, lineNumber As Integer)
     Dim argc As Integer
     argc = ListSplit(args, parts())
 
-    If argc < 3 Then
-        AddWarning lineNumber, "Syntax error"
-        Exit Function
-    End If
+    Dim first As String
+    first = String.Trim(UCase$(parts(1)))
+    If String.StartsWith(first, "(") OrElse String.StartsWith(first, "STEP") Then
 
-    Dim As String fh, position, vname
-    fh = String.Trim(parts(1))
-    position = String.Trim(parts(2))
-    vname = String.Trim(parts(3))
-    vname = String.Replace(vname, "()", "")
-
-    fh = String.Replace(fh, "#", "")
-    If position = "" Then position = "undefined"
-
-    Dim v As Variable
-    If Not FindVariable(vname, v, False) Then
-        If Not FindVariable(vname, v, True) Then
-            AddWarning lineNumber, "Invalid variable '" + vname + "'"
+        '------------------------------------------------------------------------------------
+        ' Graphics GET or PUT
+        ' -----------------------------------------------------------------------------------
+        Dim As String arrayName, arrayIndex
+        Dim As Integer pidx, peidx
+        pidx = Instr(parts(2), "(")
+        If pidx Then
+            peidx = Instr(pidx, parts(2), ")")
+            If peidx = 0 Then
+                ConvertPut = "// graphics " + m.name + " syntax error - missing closing paren " + peidx
+                AddWarning lineNumber, "Syntax Error"
+                Exit Function
+            End If
+            arrayIndex = String.Trim(Mid$(parts(2), pidx + 1, peidx - pidx - 1))
+            If arrayIndex = "" Then
+                arrayIndex = "0"
+            Else
+                arrayIndex = ConvertExpression(arrayIndex, lineNumber)
+            End If
+            arrayName = String.Trim(Mid$(parts(2), 1, pidx - 1))
+        Else
+            arrayIndex = "0"
+            arrayName = String.Trim(parts(2))
+        End If
+        Dim v As Variable
+        If Not FindVariable(arrayName, v, True) Then
+            AddError lineNumber, "Missing or invalid array"
+            ConvertPut = ""
             Exit Function
         End If
-    End If
 
-    If m.name = "Put" Then
-        ConvertPut = CallMethod(m) + "(" + fh + ", " + position + ", '" + v.type + "', " + v.jsname + ");"
-    Else ' Get
-        Dim As String js, varobj
-        varobj = GenJSVar
-        js = "var " + varobj + " = { value: " + v.jsname + " }; "
-        js = js + CallMethod(m) + "(" + fh + ", " + position + ", '" + v.type + "', " + varobj + "); "
-        js = js + v.jsname + " = " + varobj + ".value;"
-        ConvertPut = js
-    End If
+        If m.name = "Get" Then
+            Dim offscreenColor As String
+            offscreenColor = "0"
+            If UBound(parts) > 2 Then offscreenColor = ConvertExpression(parts(3)) 
+            m.jsname = "QB.sub_GGet"
+            ConvertPut = CallMethod(m) + "(" + ConvertCoordParam(parts(1), True, lineNumber) + ", " + v.jsname + ", " + arrayIndex + ", " + offscreenColor + ");"
+            m.jsname = "QB.sub_Get"
+        Else 'Put
+            Dim As String mode, clip, omitColor
+            clip = "false"
+            If UBound(parts) > 2 Then
+                mode = UCase$(String.Trim(parts(3)))
+                If InStr(mode, "_CLIP") Then
+                    clip = "true"
+                    mode = String.Trim(String.Replace(mode, "_CLIP", ""))
+                ElseIf InStr(mode, "CLIP") Then
+                    clip = "true"
+                    mode = String.Trim(String.Replace(mode, "CLIP", ""))
+                End If
+                If mode = "XOR" OrElse mode = "PSET" OrElse mode = "PRESET" OrElse mode = "OR" OrElse mode = "AND" Then
+                    mode = "QB." + mode
+                Else
+                    AddError lineNumber, "Invalid mode for PUT, expected [XOR|PSET|PRESET|OR|AND]"
+                    ConvertPut = ""
+                    Exit Function
+                End If
+            Else
+                mode = "QB.XOR" ' default mode
+            End If
+            omitColor = "undefined"
+            If UBound(parts) > 3 Then omitColor = ConvertExpression(parts(4), lineNumber)
+            m.jsname = "QB.sub_GPut"
+            ConvertPut = CallMethod(m) + "(" + ConvertCoordParam(parts(1), False, lineNumber) + ", " + v.jsname + ", " + arrayIndex + ", " + mode + ", " + clip + ", " + omitColor + ");"
+            m.jsname = "QB.sub_Put"
+        End If
 
+
+    Else
+        '------------------------------------------------------------------------------------
+        ' File GET or PUT
+        '------------------------------------------------------------------------------------
+        If argc < 3 Then
+            AddWarning lineNumber, "Syntax error"
+            ConvertPut = "// Syntax error - too many parameters"
+            Exit Function
+        End If
+
+        Dim As String fh, position, vname
+        fh = String.Trim(parts(1))
+        position = String.Trim(parts(2))
+        vname = String.Trim(parts(3))
+        vname = String.Replace(vname, "()", "")
+
+        fh = String.Replace(fh, "#", "")
+        If position = "" Then position = "undefined"
+
+        Dim v As Variable
+        If Not FindVariable(vname, v, False) Then
+            If Not FindVariable(vname, v, True) Then
+                AddWarning lineNumber, "Invalid variable '" + vname + "'"
+                Exit Function
+            End If
+        End If
+
+        If m.name = "Put" Then
+            ConvertPut = CallMethod(m) + "(" + fh + ", " + position + ", '" + v.type + "', " + v.jsname + ");"
+        Else ' Get
+            Dim As String js, varobj
+            varobj = GenJSVar
+            js = "var " + varobj + " = { value: " + v.jsname + " }; "
+            js = js + CallMethod(m) + "(" + fh + ", " + position + ", '" + v.type + "', " + varobj + "); "
+            js = js + v.jsname + " = " + varobj + ".value;"
+            ConvertPut = js
+        End If
+    End If
 End Function
 
 Function ConvertFullScreen$ (args As String)
