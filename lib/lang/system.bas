@@ -1,6 +1,6 @@
 Option Explicit
 Export Await, Call, Construct, IsRunning, SetTimeout, TypeOf, TimeInMillis
-Export ToFloat, ToInteger, ToBoolean, ToString
+Export ToFloat, ToInteger, ToBoolean, ToString, GlobalThis
 
 Function Await (fn, thisArg)
 $If Javascript Then
@@ -86,5 +86,11 @@ End Function
 Function ToString (value)
 $If Javascript Then
     return `${value}`;
+$End If
+End Function
+
+Function GlobalThis
+$If Javascript Then
+    return globalThis;
 $End If
 End Function
