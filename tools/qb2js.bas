@@ -1653,12 +1653,25 @@ Function ConvertSub$ (m As Method, args As String, lineNumber As Integer)
 
     ElseIf m.name = "_FullScreen" Or m.name = "FullScreen" Then
         js = CallMethod(m) + "(" + ConvertFullScreen(args) + ");"
+    
+    ElseIf m.name = "_MouseHide" Or m.name = "MouseHide" Then
+        js = CallMethod(m) + "(" + ConvertMouseHide(args, lineNumber) + ");"
 
     Else
         js = CallMethod(m) + "(" + ConvertMethodParams(args, lineNumber) + ");"
     End If
 
     ConvertSub = js
+End Function
+
+Function ConvertMouseHide (args As String, lineNumber)
+    Dim disable As String: disable = "false"
+    Dim first As String
+    first = UCase$(String.Trim(args))
+    If first = "_DISABLE" OrElse first = "DISABLE" Then
+        disable = "true"
+    End If
+    ConvertMouseHide = disable
 End Function
 
 Function ConvertPut$ (m As Method, args As String, lineNumber As Integer)
@@ -5235,12 +5248,15 @@ Sub InitQBMethods
     AddQBMethod "FUNCTION", "_LoadFont", True
     AddQBMethod "FUNCTION", "_LoadImage", True
     AddQBMethod "FUNCTION", "_MouseButton", False
+    AddQBMethod "FUNCTION", "_MouseDisabled", False
     AddQBMethod "FUNCTION", "_MouseInput", False
     AddQBMethod "SUB", "_MouseShow", False
     AddQBMethod "SUB", "_MouseHide", False
     AddQBMethod "FUNCTION", "_MouseWheel", False
     AddQBMethod "FUNCTION", "_MouseX", False
     AddQBMethod "FUNCTION", "_MouseY", False
+    AddQBMethod "FUNCTION", "_MouseMovementX", False
+    AddQBMethod "FUNCTION", "_MouseMovementY", False
     AddQBMethod "FUNCTION", "_NewImage", False
     AddQBMethod "FUNCTION", "_NumLock", False
     AddQBMethod "FUNCTION", "_OS$", False

@@ -33,6 +33,7 @@ var GX = new function() {
     var _mouseButtons = [0,0,0];
     var _mouseWheelFlag = 0;
     var _mousePos = { x:0, y:0 };
+    var _mouseMove = { x: 0, y:0 };
     var _mouseInputFlag = false;
     var _touchInputFlag = false;
     var _touchPos = { x:0, y:0 };
@@ -99,6 +100,7 @@ var GX = new function() {
         _mouseButtons = [0,0,0];
         _mouseWheelFlag = 0;
         _mousePos = { x:0, y:0 };
+        _mouseMove = { x:0, y:0 };
         _mouseInputFlag = false;
     
         _vfsCwd = _vfs.rootDirectory();
@@ -119,6 +121,14 @@ var GX = new function() {
             document.getElementById("gx-container").appendChild(_canvas);
 
             _canvas.addEventListener("mousemove", function(event) {
+                if (!_mouseInputFlag) {
+                    _mouseMove.x = event.movementX;
+                    _mouseMove.y = event.movementY;    
+                }
+                else {
+                    _mouseMove.x = _mouseMove.x + event.movementX;
+                    _mouseMove.y = _mouseMove.y + event.movementY;
+                }
                 _mousePos.x = event.offsetX;
                 _mousePos.y = event.offsetY;
                 _mouseInputFlag = true;
@@ -2309,6 +2319,14 @@ var GX = new function() {
         return Math.round((_mousePos.y - _scene.offsetY) / _scene.scaleY);
     }
 
+    function _mouseMoveX() {
+        return _mouseMove.x / _scene.scaleX;
+    }
+
+    function _mouseMoveY() {
+        return _mouseMove.y / _scene.scaleY;
+    }
+
     function _mouseButton(button) {
         return _mouseButtons[button-1];
     }
@@ -2905,6 +2923,8 @@ var GX = new function() {
     this.keyButtonName = _keyButtonName;
     this.mouseX = _mouseX;
     this.mouseY = _mouseY;
+    this.mouseMoveX = _mouseMoveX;
+    this.mouseMoveY = _mouseMoveY;
     this.mouseButton = _mouseButton;
     this.mouseWheel = _mouseWheel;
     this._mouseInput = _mouseInput;

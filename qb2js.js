@@ -2473,11 +2473,27 @@ var ConvertSub = null;
       js = (await func_CallMethod(  m))  + "("  + (await func_ConvertPutImage(  args,    lineNumber))  + ");";
    } else if ( m.name ==  "_FullScreen"  |  m.name ==  "FullScreen" ) {
       js = (await func_CallMethod(  m))  + "("  + (await func_ConvertFullScreen(  args))  + ");";
+   } else if ( m.name ==  "_MouseHide"  |  m.name ==  "MouseHide" ) {
+      js = (await func_CallMethod(  m))  + "("  + (await func_ConvertMouseHide(  args,    lineNumber))  + ");";
    } else {
       js = (await func_CallMethod(  m))  + "("  + (await func_ConvertMethodParams(  args,    lineNumber))  + ");";
    }
    ConvertSub =  js;
 return ConvertSub;
+}
+async function func_ConvertMouseHide(args/*STRING*/,lineNumber/*SINGLE*/) {
+if (QB.halted()) { return; }; 
+var ConvertMouseHide = null;
+/* implicit variables: */ 
+   var disable = '';  /* STRING */ 
+   disable = "false";
+   var first = '';  /* STRING */ 
+   first = (QB.func_UCase( (await String.func_Trim(  args))));
+   if ( first ==  "_DISABLE"  ||  first ==  "DISABLE" ) {
+      disable = "true";
+   }
+   ConvertMouseHide =  disable;
+return ConvertMouseHide;
 }
 async function func_ConvertPut(m/*METHOD*/,args/*STRING*/,lineNumber/*INTEGER*/) {
 if (QB.halted()) { return; }; lineNumber = Math.round(lineNumber); 
@@ -6024,12 +6040,15 @@ if (QB.halted()) { return; };
    await sub_AddQBMethod( "FUNCTION" ,   "_LoadFont" ,    True);
    await sub_AddQBMethod( "FUNCTION" ,   "_LoadImage" ,    True);
    await sub_AddQBMethod( "FUNCTION" ,   "_MouseButton" ,    False);
+   await sub_AddQBMethod( "FUNCTION" ,   "_MouseDisabled" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "_MouseInput" ,    False);
    await sub_AddQBMethod( "SUB" ,   "_MouseShow" ,    False);
    await sub_AddQBMethod( "SUB" ,   "_MouseHide" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "_MouseWheel" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "_MouseX" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "_MouseY" ,    False);
+   await sub_AddQBMethod( "FUNCTION" ,   "_MouseMovementX" ,    False);
+   await sub_AddQBMethod( "FUNCTION" ,   "_MouseMovementY" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "_NewImage" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "_NumLock" ,    False);
    await sub_AddQBMethod( "FUNCTION" ,   "_OS$" ,    False);

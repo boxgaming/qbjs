@@ -45,6 +45,7 @@ CodeMirror.defineMode("qbjs", function(conf, parserConf) {
                              '_?freeimage', '_?fullscreen', '_?g2d', '_?g2r', '_?green', '_?green32', '_?height', '_?hypot', "_?inflate",
                              '_?instrrev', '_?limit', '_?keyclear', '_?keydown', '_?keyhit', '_?loadfont', '_?loadimage',
                              '_?mousebutton', '_?mousehide', '_?mouseinput', '_?mouseshow', '_?mousewheel', '_?mousex', '_?mousey', 
+                             '_?mousemovementx', '_?mousemovementy', '_?mousedisabled',
                              '_?newimage', '_?numlock', '_?os', '_?palettecolor', '_?pi', '_?printstring', '_?printwidth', '_?printmode', '_?putimage',
                              '_?r2d', '_?r2g', '_?readbit', '_?red', '_?red32', '_?resetbit', '_?resize', '_?resizewidth',
                              '_?resizeheight', '_?rgb', '_?rgba', '_?rgb32', '_?rgba32', '_?round',
@@ -66,7 +67,7 @@ CodeMirror.defineMode("qbjs", function(conf, parserConf) {
                              // QBJS-specific
                              'export', 'from', 'import']
 
-    var builtinConsts = ['append', 'binary', 'input', 'output', 'random', '_?explicit', '_?explicitarray', 'on', '_?off', '_?clip',
+    var builtinConsts = ['append', 'binary', 'input', 'output', 'random', '_?explicit', '_?explicitarray', 'on', '_?off', '_?clip', '_?disable',
                          '_?smooth', '_?stretch', '_?squarepixels', '_?keepbackground', '_?onlybackground', '_?fillbackground',
                          'gx_true', 'gx_false', 'gxevent_init', 'gxevent_update', 'gxevent_drawbg', 'gxevent_drawmap', 'gxevent_drawscreen',
                          'gxevent_mouseinput', 'gxevent_paintbefore', 'gxevent_paintafter', 'gxevent_collision_tile', 'gxevent_collision_entity',

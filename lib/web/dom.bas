@@ -5,6 +5,7 @@ Export Add, Alert, Confirm, Create, Event, Container, Get, GetImage, Remove
 Export GetAttribute, SetAttribute, GetAttributeNames, GetElementsByClassName
 Export Prompt, DialogClose, DialogShowModal, DialogShow, Focus, HasFocus, SelectAll
 Export RequestFullscreen, StopPropagation, RequestAnimationFrame, Document, Window
+Export RequestPointerLock, ExitPointerLock, HasPointerLock
 
 Dim e As Object
 If QB._domElements Then
@@ -183,3 +184,25 @@ End Sub
 Sub RequestAnimationFrame (fnCallback As Sub)
     Sys.Call window.requestAnimationFrame, , fnCallback
 End Sub
+
+Sub RequestPointerLock (e)
+    If e = undefined Then
+        e = GetImage(0)
+    Else
+        If Sys.TypeOf(e) = "string" Then e = Sys.Call(document.getElementById, document, e)
+    End If
+    Sys.Call e.requestPointerLock, e
+End Sub
+
+Sub ExitPointerLock
+    Sys.Call document.exitPointerLock, document
+End Sub
+
+Function HasPointerLock (e)
+    If e = undefined Then
+        e = GetImage(0)
+    Else
+        If Sys.TypeOf(e) = "string" Then e = Sys.Call(document.getElementById, document, e)
+    End If
+    If document.pointerLockElement = e Then HasPointerLock = -1
+End Function

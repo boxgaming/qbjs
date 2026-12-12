@@ -193,6 +193,7 @@ var QB = new function() {
     this.PRESET = Symbol("PRESET");
     this.OR = Symbol("OR");
     this.AND = Symbol("AND");
+    this.DISABLE = Symbol("DISABLE");
 
     var _activeImage = 0;
     var _bgColor = null; 
@@ -1006,9 +1007,16 @@ var QB = new function() {
         return GX._mouseInput();
     };
 
-    this.sub__MouseHide = function() {
+    this.sub__MouseHide = function(disable) {
         var canvas = _images[0].canvas;
         canvas.style.cursor = "none";
+        if (disable) {
+            _images[0].canvas.requestPointerLock();
+        }
+    };
+    
+    this.func__MouseDisabled = function() {
+        return this.toBoolean(document.pointerLockElement === _images[0].canvas)
     };
 
     this.sub__MouseShow = function(style) {
@@ -1035,6 +1043,10 @@ var QB = new function() {
         else if (style == "ZOOM_IN")             { canvas.style.cursor = "zoom-in"; }
         else if (style == "ZOOM_OUT")            { canvas.style.cursor = "zoom-out"; }
         else                                     { canvas.style.cursor = "default"; }
+
+        if (document.pointerLockElement === _images[0].canvas) {
+            document.exitPointerLock();
+        }
     };
 
     this.func__MouseX = function() {
@@ -1043,6 +1055,14 @@ var QB = new function() {
 
     this.func__MouseY = function() {
         return GX.mouseY();
+    };
+
+    this.func__MouseMovementX = function() {
+        return GX.mouseMoveX();
+    };
+
+    this.func__MouseMovementY = function() {
+        return GX.mouseMoveY();
     };
 
     this.func__MouseButton = function(button) {
