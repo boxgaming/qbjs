@@ -19,6 +19,7 @@ http.createServer((req, res) => {
         }
     }
     let filePath = path.join(rootPath, req.url === '/' ? 'index.html' : req.url);
+    filePath = filePath.split("?")[0];
     const extname = String(path.extname(filePath)).toLowerCase();
 
     fs.readFile(filePath, (err, content) => {
