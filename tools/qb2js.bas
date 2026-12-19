@@ -592,7 +592,15 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 first = UCase$(parts(1))
             End If
 
-            If gotoMode AndAlso first = "GOTO" Then
+            If first = "DECLARE" Then 
+                second = UCase(parts(2))
+                If UBound(parts) > 1 AndAlso (second = "FUNCTION" OrElse second = "SUB") Then
+                    Continue
+                Else
+                    AddError i, "DECLARE usage not supported."
+                End If
+
+            ElseIf gotoMode AndAlso first = "GOTO" Then
                 If UBound(parts) <> 2 Then
                     AddError i, "Syntax Error, Expected: 'GOTO [label or line number]"
                 Else

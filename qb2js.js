@@ -1453,7 +1453,14 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             parts = (await JSArray.func_ToQBArray(  l2));
             first = (QB.func_UCase( QB.arrayValue(parts, [ 1]).value));
          }
-         if ( gotoMode &&  first ==  "GOTO" ) {
+         if ( first ==  "DECLARE" ) {
+            second = (QB.func_UCase( QB.arrayValue(parts, [ 2]).value));
+            if ((QB.func_UBound(  parts))  > 1 && ( second ==  "FUNCTION"  ||  second ==  "SUB") ) {
+               continue;
+            } else {
+               await sub_AddError(  i,   "DECLARE usage not supported.");
+            }
+         } else if ( gotoMode &&  first ==  "GOTO" ) {
             if ((QB.func_UBound(  parts))  !=   2) {
                await sub_AddError(  i,   "Syntax Error, Expected: 'GOTO [label or line number]");
             } else {
