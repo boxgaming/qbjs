@@ -1816,28 +1816,28 @@ Function ConvertFullScreen$ (args As String)
 End Function
 
 Function ConvertOpen$ (args As String, lineNumber As Integer)
-    Dim argc As Integer
+    Dim As Integer argc, forIdx, asIdx, i
     ReDim parts(0) As String
     Dim As String filename, mode, handle
     argc = SLSplit(args, parts(), False)
-    If argc < 5 Then
-        AddWarning lineNumber, "Syntax Error in Open statement"
-        Exit Function
-    End If
 
-    If UCase$(parts(2)) <> "FOR" Then
-        AddWarning lineNumber, "Syntax Error in Open statement"
-        Exit Function
-    End If
+    For i = 1 To UBound(parts)
+        Dim part As String
+        part = String.Trim(UCase$(parts(i)))
+        If part = "FOR" Then
+            forIdx = i
+        ElseIf part = "AS" Then
+            asIdx = i
+        End If
+    Next i
 
-    If UCase$(parts(4)) <> "AS" Then
+    If forIdx = 0 OrElse asIdx = 0 OrElse forIdx < 2 OrElse asIdx - forIdx <> 2 OrElse UBound(parts) = asIdx Then
         AddWarning lineNumber, "Syntax Error in Open statement"
-        Exit Function
-    End If
+    End If 
 
-    filename = parts(1)
-    mode = "QB." + UCase$(parts(3))
-    handle = String.Replace(parts(5), "#", "")
+    filename = ConvertExpression(Join(parts(), 1, forIdx-1, " "), lineNumber)
+    mode = "QB." + UCase$(parts(asIdx-1))
+    handle = String.Replace(parts(asIdx+1), "#", "")
 
     ConvertOpen = filename + ", " + mode + ", " + handle
 End Function
