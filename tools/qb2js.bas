@@ -563,11 +563,6 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         Else
             CheckParen lines(i).text, i
 
-            If first = "REM" Then
-                ' skip the comment
-                Continue
-            End If
-
             If Left$(first, 3) = "$$$" Then
                 Dim lbl As String
                 lbl = Mid$(first, 4)
@@ -614,6 +609,10 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     AddJSLine i, indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['" + UCase$(parts(2)) + "'] - 1; });"
                 End If
             
+            ElseIf first = "REM" Then
+                ' skip the comment
+                Continue
+
             ElseIf gotoMode AndAlso first = "RETURN" Then
                 js = "__qbjs_fi = __qbjs_stack.pop();"
 

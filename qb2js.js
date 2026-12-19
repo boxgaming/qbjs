@@ -128,6 +128,15 @@ var ToString = null;
    //-------- END JS native code block --------
 return ToString;
 }
+async function func_GlobalThis() {
+if (QB.halted()) { return; }; 
+var GlobalThis = null;
+/* implicit variables: */ 
+   //-------- BEGIN JS native code block --------
+       return globalThis;
+   //-------- END JS native code block --------
+return GlobalThis;
+}
 return {
 sub_Await: sub_Await,
 func_Await: func_Await,
@@ -142,6 +151,7 @@ func_ToFloat: func_ToFloat,
 func_ToInteger: func_ToInteger,
 func_ToBoolean: func_ToBoolean,
 func_ToString: func_ToString,
+func_GlobalThis: func_GlobalThis,
 };
 }
 async function __qblib_lib_io_fs_bas() {
@@ -1417,9 +1427,6 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
          }
       } else {
          await sub_CheckParen( QB.arrayValue(lines, [ i]).value .text,    i);
-         if ( first ==  "REM" ) {
-            continue;
-         }
          if ((QB.func_Left(  first,    3))  ==  "$$$" ) {
             var lbl = '';  /* STRING */ 
             lbl = (QB.func_Mid(  first,    4));
@@ -1461,6 +1468,8 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { console.log(__qbjs_fi); __qbjs_stack.push(__qbjs_fi + 1); });");
                await sub_AddJSLine(  i,    indentstr + "__qbjs_funcs.push(async function() { __qbjs_fi = __qbjs_labels['"  + (QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  + "'] - 1; });");
             }
+         } else if ( first ==  "REM" ) {
+            continue;
          } else if ( gotoMode &&  first ==  "RETURN" ) {
             js = "__qbjs_fi = __qbjs_stack.pop();";
          } else if ( first ==  "CONST" ) {
