@@ -595,6 +595,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 Dim l2 As Object: l2 = JSArray.Create(parts)
                 Dim discard As String: discard = JSArray.Shift(l2)
                 parts = JSArray.ToQBArray(l2)
+                c = UBound(parts)
                 first = UCase$(parts(1))
             End If
 

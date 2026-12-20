@@ -1458,6 +1458,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
             var discard = '';  /* STRING */ 
             discard = (await JSArray.func_Shift(  l2));
             parts = (await JSArray.func_ToQBArray(  l2));
+            c = Math.round( (QB.func_UBound(  parts)) );
             first = (QB.func_UCase( QB.arrayValue(parts, [ 1]).value));
          }
          if ( first ==  "DECLARE" ) {
