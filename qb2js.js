@@ -4536,7 +4536,7 @@ var ReadLine = null;
    }
    if ((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "DATA"  || ( wcount > 1 && (QB.func_UCase( QB.arrayValue(words, [ 2]).value))  ==  "DATA"  && (await Sys.func_Call(  Number.isInteger, undefined,    +QB.arrayValue(words, [ 1]).value))) ) {
       var dstr = '';  /* STRING */ 
-      if (QB.arrayValue(words, [ 1]).value  ==  "DATA" ) {
+      if ((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "DATA" ) {
          dstr = (await func_Join( words ,    2,    - 1,   " "));
       } else {
          dstr = (await func_Join( words ,    3,    - 1,   " "));

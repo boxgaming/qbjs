@@ -3691,7 +3691,7 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
     If UCase$(words(1)) = "DATA" OrElse _
        (wcount > 1 AndAlso UCase$(words(2)) = "DATA" AndAlso Sys.Call(Number.isInteger, , +words(1))) Then
         Dim dstr As String
-        If words(1) = "DATA" Then
+        If UCase$(words(1)) = "DATA" Then
             dstr = Join(words(), 2, -1, " ")
         Else
             dstr = Join(words(), 3, -1, " ")
