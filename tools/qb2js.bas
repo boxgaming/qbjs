@@ -436,10 +436,16 @@ Sub InitData
     ds = "[" + Join(dataArray(), 1, -1, ",") + "]"
     AddJSLine 0, "QB.setData(" + ds + ");"
 
-    Dim i As Integer
-    For i = 1 To UBound(dataLabels)
-        AddJSLine 0, "QB.setDataLabel('" + dataLabels(i).text + "', " + Str$(dataLabels(i).index) + ");"
-    Next i
+    If UBound(dataLabels) > 0 Then
+        ds = ""
+        Dim i As Integer
+        For i = 1 To UBound(dataLabels)
+            'AddJSLine 0, "QB.setDataLabel('" + dataLabels(i).text + "', " + Str$(dataLabels(i).index) + ");"
+            If i > 1 Then ds = ds + ","
+            ds = ds + "['" + dataLabels(i).text + "'," + Str$(dataLabels(i).index) + "]"
+        Next i
+        AddJSLine 0, "QB.setDataLabels([" + ds + "])"
+    End If
 End Sub
 
 Sub PrintJS
@@ -3687,6 +3693,13 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
             AddLine lineIndex, "$$$" + dataLabels(index).text
             Exit Function
         End If
+    End If
+    ' If the line starts with a line number, register it as a potential restore point for data statements
+    If Sys.Call(Number.isInteger, , +words(1)) Then
+        index = UBound(dataLabels) + 1
+        ReDim _Preserve As Label dataLabels(index)
+        dataLabels(index).text = words(1)
+        dataLabels(index).index = UBound(dataArray)
     End If
     If UCase$(words(1)) = "DATA" OrElse _
        (wcount > 1 AndAlso UCase$(words(2)) = "DATA" AndAlso Sys.Call(Number.isInteger, , +words(1))) Then

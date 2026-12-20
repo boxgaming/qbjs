@@ -399,11 +399,18 @@ var QB = new function() {
 
     this.setDataLabel = function(label, dataIndex) {
         _dataLabelMap[label] = dataIndex;
-    }
+    };
+
+    this.setDataLabels = function(dataLabels) {
+        for (var i=0; i < dataLabels.length; i++) {
+            var dl = dataLabels[i];
+            this.setDataLabel(dl[0], dl[1]);
+        }
+    };
 
     this.setTypeMap = function(typeMap) {
         _typeMap = typeMap;
-    }
+    };
 
     this.running = function() {
         return _runningFlag;

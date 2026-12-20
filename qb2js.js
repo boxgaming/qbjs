@@ -1304,10 +1304,17 @@ if (QB.halted()) { return; };
    var ds = '';  /* STRING */ 
    ds = "["  + (await func_Join( dataArray ,    1,    - 1,   ","))  + "]";
    await sub_AddJSLine(  0,   "QB.setData("  +  ds + ");");
-   var i = 0;  /* INTEGER */ 
-   var ___v0000000029 = 0; ___l0000000028: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  dataLabels))) : ( i >= (QB.func_UBound(  dataLabels)));  i+=1) { if (QB.halted()) { return; } ___v0000000029++;   if (___v0000000029 % 100 == 0) { await QB.autoLimit(); }
-      await sub_AddJSLine(  0,   "QB.setDataLabel('"  + QB.arrayValue(dataLabels, [ i]).value .text + "', "  + (QB.func_Str( QB.arrayValue(dataLabels, [ i]).value .index))  + ");");
-   } 
+   if ((QB.func_UBound(  dataLabels))  > 0) {
+      ds = "";
+      var i = 0;  /* INTEGER */ 
+      var ___v0000000029 = 0; ___l0000000028: for ( i=  1; (1 > 0) ? ( i <= (QB.func_UBound(  dataLabels))) : ( i >= (QB.func_UBound(  dataLabels)));  i+=1) { if (QB.halted()) { return; } ___v0000000029++;   if (___v0000000029 % 100 == 0) { await QB.autoLimit(); }
+         if ( i > 1) {
+            ds =  ds + ",";
+         }
+         ds =  ds + "['"  + QB.arrayValue(dataLabels, [ i]).value .text + "',"  + (QB.func_Str( QB.arrayValue(dataLabels, [ i]).value .index))  + "]";
+      } 
+      await sub_AddJSLine(  0,   "QB.setDataLabels(["  +  ds + "])");
+   }
 }
 async function sub_PrintJS() {
 if (QB.halted()) { return; }; 
@@ -4533,6 +4540,12 @@ var ReadLine = null;
          await sub_AddLine(  lineIndex,   "$$$"  + QB.arrayValue(dataLabels, [ index]).value .text);
          return ReadLine;
       }
+   }
+   if ((await Sys.func_Call(  Number.isInteger, undefined,    +QB.arrayValue(words, [ 1]).value)) ) {
+      index = Math.round( (QB.func_UBound(  dataLabels))  +  1 );
+      QB.resizeArray(dataLabels, [{l:0,u: index}], {text:'',index:0}, true);  /* LABEL */ 
+      QB.arrayValue(dataLabels, [ index]).value .text = QB.arrayValue(words, [ 1]).value;
+      QB.arrayValue(dataLabels, [ index]).value .index = Math.round( (QB.func_UBound(  dataArray)) );
    }
    if ((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "DATA"  || ( wcount > 1 && (QB.func_UCase( QB.arrayValue(words, [ 2]).value))  ==  "DATA"  && (await Sys.func_Call(  Number.isInteger, undefined,    +QB.arrayValue(words, [ 1]).value))) ) {
       wcount = Math.round( (await func_SLSplit2(  fline,   words ,    False)) );
