@@ -3690,6 +3690,7 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
     End If
     If UCase$(words(1)) = "DATA" OrElse _
        (wcount > 1 AndAlso UCase$(words(2)) = "DATA" AndAlso Sys.Call(Number.isInteger, , +words(1))) Then
+        wcount = SLSplit2(fline, words(), False) ' re-split without separating out operators
         Dim dstr As String
         If UCase$(words(1)) = "DATA" Then
             dstr = Join(words(), 2, -1, " ")
@@ -3703,7 +3704,13 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
         For i = 1 To dcount
             index = UBound(dataArray) + 1
             ReDim _Preserve As String dataArray(index)
-            dataArray(index) = de(i)
+            Dim As String dval
+            dval = String.Trim(de(i))
+            If Left$(dval, 1) = Chr$(34) OrElse Sys.Call(globalThis.isFinite, , dval) Then
+                dataArray(index) = dval
+            Else
+                dataArray(index) = Chr$(34) + dval + Chr$(34)
+            End If
         Next i
         Exit Function
     End If

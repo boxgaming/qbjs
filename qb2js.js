@@ -4535,6 +4535,7 @@ var ReadLine = null;
       }
    }
    if ((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "DATA"  || ( wcount > 1 && (QB.func_UCase( QB.arrayValue(words, [ 2]).value))  ==  "DATA"  && (await Sys.func_Call(  Number.isInteger, undefined,    +QB.arrayValue(words, [ 1]).value))) ) {
+      wcount = Math.round( (await func_SLSplit2(  fline,   words ,    False)) );
       var dstr = '';  /* STRING */ 
       if ((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "DATA" ) {
          dstr = (await func_Join( words ,    2,    - 1,   " "));
@@ -4547,7 +4548,13 @@ var ReadLine = null;
       var ___v00000000BC = 0; ___l00000000BB: for ( i=  1; (1 > 0) ? ( i <=  dcount) : ( i >=  dcount);  i+=1) { if (QB.halted()) { return; } ___v00000000BC++;   if (___v00000000BC % 100 == 0) { await QB.autoLimit(); }
          index = Math.round( (QB.func_UBound(  dataArray))  +  1 );
          QB.resizeArray(dataArray, [{l:0,u: index}], '', true);  /* STRING */ 
-         QB.arrayValue(dataArray, [ index]).value = QB.arrayValue(de, [ i]).value;
+         var dval = '';  /* STRING */ 
+         dval = (await String.func_Trim( QB.arrayValue(de, [ i]).value));
+         if ((QB.func_Left(  dval,    1))  ==  (QB.func_Chr(  34))  || (await Sys.func_Call(  globalThis.isFinite, undefined,    dval)) ) {
+            QB.arrayValue(dataArray, [ index]).value =  dval;
+         } else {
+            QB.arrayValue(dataArray, [ index]).value = (QB.func_Chr(  34))  +  dval + (QB.func_Chr(  34));
+         }
       } 
       return ReadLine;
    }
