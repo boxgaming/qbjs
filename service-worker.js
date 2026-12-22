@@ -14,12 +14,13 @@
 // Names of the two caches used in this version of the service worker.
 // Change to v2, etc. when you update any of the local resources, which will
 // in turn trigger the install event again.
-const PRECACHE = 'precache-v170';
-const RUNTIME = 'runtime-v108';
+const PRECACHE = 'precache-v171';
+const RUNTIME = 'runtime-v109';
 const PREFIX = (self.location.origin.indexOf("github.io") == -1) ? "/" : "/qbjs/";
 
 // A list of local resources we always want to be cached.
 const PRECACHE_URLS = [
+  PREFIX + 'codemirror/themes/blackout.css',
   PREFIX + 'codemirror/themes/qb45.css',
   PREFIX + 'codemirror/themes/qb64-vscode.css',
   PREFIX + 'codemirror/themes/qbjs.css',
@@ -32,6 +33,7 @@ const PRECACHE_URLS = [
   PREFIX + 'codemirror/dialog.css',
   PREFIX + 'codemirror/dialog.js',
   PREFIX + 'codemirror/lang/clike.js',
+  PREFIX + 'codemirror/lang/css.js',
   PREFIX + 'codemirror/lang/htmlmixed.js',
   PREFIX + 'codemirror/lang/javascript.js',
   PREFIX + 'codemirror/lang/markdown.js',
@@ -46,6 +48,7 @@ const PRECACHE_URLS = [
   PREFIX + 'codemirror/search.js',
   PREFIX + 'codemirror/searchcursor.js',
   PREFIX + 'codemirror/vim.js',
+  PREFIX + 'export/3rd-party-licenses.txt',
   PREFIX + 'export/auto.html',
   PREFIX + 'export/fullscreen-hover.svg',
   PREFIX + 'export/fullscreen.svg',
@@ -67,15 +70,13 @@ const PRECACHE_URLS = [
   PREFIX + 'img/delete.svg',
   PREFIX + 'img/download-hover.svg',
   PREFIX + 'img/download.svg',
-  PREFIX + 'img/edit-hover.svg',
-  PREFIX + 'img/edit.svg',
-  PREFIX + 'img/new-file-hover.svg',
-  PREFIX + 'img/new-file.svg',
-  PREFIX + 'img/file.svg',
-  PREFIX + 'img/folder.svg',
+  PREFIX + 'img/file.png',
+  PREFIX + 'img/folder.png',
   PREFIX + 'img/fullscreen.png',
   PREFIX + 'img/methods-hover.svg',
   PREFIX + 'img/methods.svg',
+  PREFIX + 'img/new-file-hover.svg',
+  PREFIX + 'img/new-file.svg',
   PREFIX + 'img/new-folder-hover.svg',
   PREFIX + 'img/new-folder.svg',
   PREFIX + 'img/new-project-hover.svg',
@@ -100,8 +101,14 @@ const PRECACHE_URLS = [
   PREFIX + 'img/stop.svg',
   PREFIX + 'img/upload-hover.svg',
   PREFIX + 'img/upload.svg',
+  PREFIX + 'lib/compatibility/qb64pe.bi',
   PREFIX + 'lib/graphics/2d.bas',
   PREFIX + 'lib/io/fs.bas',
+  PREFIX + 'lib/lang/array.bas',
+  PREFIX + 'lib/lang/object.bas',
+  PREFIX + 'lib/lang/string.bas',
+  PREFIX + 'lib/lang/system.bas',
+  PREFIX + 'lib/test/unit-test.bas',
   PREFIX + 'lib/web/console.bas',
   PREFIX + 'lib/web/dom.bas',
   PREFIX + 'lib/web/storage.bas',
@@ -112,6 +119,7 @@ const PRECACHE_URLS = [
   PREFIX + 'util/shorty.min.js',
   PREFIX + 'util/showdown.min.js',
   PREFIX + 'util/showdown.min.js.map',
+  PREFIX + '3rd-party-licenses.html',
   PREFIX + 'favicon.ico',
   PREFIX + 'githelp.js',
   PREFIX + 'index.html',
