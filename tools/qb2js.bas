@@ -1631,7 +1631,7 @@ Function ConvertSub$ (m As Method, args As String, lineNumber As Integer)
         js = CallMethod(m) + "(" + ConvertSubName(args, lineNumber) + ");"
 
     ElseIf m.name = "PSet" Or m.name = "Circle" Or m.name = "PReset" Or m.name = "Paint" Then
-        js = CallMethod(m) + "(" + ConvertPSet(args, lineNumber) + ");"
+        js = CallMethod(m) + "(" + ConvertPSet(m, args, lineNumber) + ");"
 
     ElseIf m.name = "?" Or m.name = "Print" Then
         'js = CallMethod(m) + "(" + ConvertPrint(args, lineNumber) + ");"
@@ -2130,36 +2130,36 @@ Function ConvertCoordParam$ (param As String, hasEndCoord As Integer, lineNumber
     End If
 End Function
 
-Function ConvertPSet$ (args As String, lineNumber As Integer)
-    Dim firstParam As String
-    Dim theRest As String
-    Dim idx As Integer
-    Dim sstep As String
-    sstep = "false"
+Function ConvertPSet$ (m As Method, args As String, lineNumber As Integer)
+    Dim As Integer argc, i
+    Dim As String coord, js
+    ReDim parts(0) As String
+    argc = ListSplit(args, parts())
 
-    idx = FindParamChar(args, ",")
-    If idx = -1 Then
-        firstParam = args
-        theRest = ""
-    Else
-        firstParam = Left$(args, idx - 1)
-        theRest = Right$(args, Len(args) - idx)
+    If argc < 1 Then
+        AddError lineNumber, "Syntax Error - missing coordinates"
+        Exit Sub
+    End If
+    If argc < 2 Then
+        If m.name = "Circle" Then
+            AddError lineNumber, "Syntax Error - radius is required"
+            Exit Sub
+        ElseIf m.name = "Paint" Then
+            AddError lineNumber, "Syntax Error - fillColor is required"
+            Exit Sub
+        End If
     End If
 
-    If UCase$(String.Trim(Left$(firstParam, 4))) = "STEP" Then
-        sstep = "true"
-    End If
+    js = ConvertCoordParam(parts(1), False, lineNumber)
+    For i = 2 To argc
+        If String.Trim(parts(i)) = "" Then
+            js = js + ", undefined"
+        Else
+            js = js + ", " + ConvertExpression(parts(i), lineNumber)
+        End If
+    Next i
 
-    idx = InStr(firstParam, "(")
-    firstParam = Right$(firstParam, Len(firstParam) - idx)
-    idx = _InStrRev(firstParam, ")")
-    firstParam = Left$(firstParam, idx - 1)
-    firstParam = ConvertExpression(firstParam, lineNumber)
-    If (String.Trim(firstParam) = "") Then firstParam = "undefined, undefined"
-
-    theRest = ConvertExpression(theRest, lineNumber)
-
-    ConvertPSet = sstep + ", " + firstParam + ", " + theRest
+    ConvertPSet$ = js
 End Function
 
 Function ConvertPrint$ (m As Method, args As String, lineNumber As Integer)
