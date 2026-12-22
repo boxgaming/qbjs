@@ -1764,7 +1764,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                }
             }
          } else if ( first ==  "END"  |  first ==  "ENDIF" ) {
-            if ((QB.func_UBound(  parts))  ==   1 &  first ==  "END" ) {
+            if ( first ==  "END"  && ((QB.func_UBound(  parts))  ==   1 || (await Sys.func_Call(  globalThis.isFinite, undefined,   (await func_Join( parts ,    2,    - 1,   ""))))) ) {
                js = "QB.halt(); return;";
             } else if ((QB.func_UBound(  parts))  ==   1 &  first ==  "ENDIF" ) {
                if ((await func_CheckBlockEnd( containers ,    cindex,   "ENDIF" ,    i)) ) {

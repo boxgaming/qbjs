@@ -907,7 +907,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 End If
 
             ElseIf first = "END" Or first = "ENDIF" Then
-                If UBound(parts) = 1 And first = "END" Then
+                If first = "END" AndAlso (UBound(parts) = 1 OrElse Sys.Call(globalThis.isFinite, , Join(parts(), 2, -1, ""))) Then
                     js = "QB.halt(); return;"
                 ElseIf UBound(parts) = 1 And first = "ENDIF" Then
                     If CheckBlockEnd(containers(), cindex, "ENDIF", i) Then
