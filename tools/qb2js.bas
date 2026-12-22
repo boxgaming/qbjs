@@ -1126,10 +1126,18 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                 If UBound(parts) > 1 Then second = UCase$(parts(2))
 
                 If second = "FUNCTION" Then
-                    js = "return " + RemoveSuffix(functionName) + ";"
+                    If gotoMode Then
+                        js = "__qbjs_fi = __qbjs_funcs.length;"
+                    Else
+                        js = "return " + RemoveSuffix(functionName) + ";"
+                    End If
 
                 ElseIf second = "SUB" Then
-                    js = "return;"
+                    If gotoMode Then
+                        js = "__qbjs_fi = __qbjs_funcs.length;"
+                    Else
+                        js = "return;"
+                    End If
 
                 ElseIf second = "DO" Or second = "WHILE" Or second = "FOR" Or second = "SELECT" Or second = "CASE" Then
                     Dim lli As Integer

@@ -1975,9 +1975,17 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                second = (QB.func_UCase( QB.arrayValue(parts, [ 2]).value));
             }
             if ( second ==  "FUNCTION" ) {
-               js = "return "  + (await func_RemoveSuffix(  functionName))  + ";";
+               if ( gotoMode) {
+                  js = "__qbjs_fi = __qbjs_funcs.length;";
+               } else {
+                  js = "return "  + (await func_RemoveSuffix(  functionName))  + ";";
+               }
             } else if ( second ==  "SUB" ) {
-               js = "return;";
+               if ( gotoMode) {
+                  js = "__qbjs_fi = __qbjs_funcs.length;";
+               } else {
+                  js = "return;";
+               }
             } else if ( second ==  "DO"  |  second ==  "WHILE"  |  second ==  "FOR"  |  second ==  "SELECT"  |  second ==  "CASE" ) {
                var lli = 0;  /* INTEGER */ 
                var ___v0000000041 = 0; ___l0000000040: for ( lli=  cindex; ( - 1 > 0) ? ( lli <=  0) : ( lli >=  0);  lli+= - 1) { if (QB.halted()) { return; } ___v0000000041++;   if (___v0000000041 % 100 == 0) { await QB.autoLimit(); }
