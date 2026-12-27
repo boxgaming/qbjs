@@ -789,7 +789,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     End If
                 Next fi
                 Dim fvar As String
-                fvar = ConvertExpression(Join(parts(), 2, eqIdx - 1, " "), i)
+                fvar = ConvertExpression(Join(parts(), 2, eqIdx - 1, " "), i, True)
                 Dim sval As String
                 sval = ConvertExpression(Join(parts(), eqIdx + 1, toIdx - 1, " "), i)
                 Dim uval As String
@@ -1243,7 +1243,7 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
                     Dim As String leftSide, rightSide, leftConverted, rightConverted
                     leftSide = String.Trim(Join(parts(), asnVarIndex, assignment - 1, " "))
                     rightSide = String.Trim(Join(parts(), assignment + 1, -1, " "))
-                    leftConverted = ConvertExpression(leftSide, i)
+                    leftConverted = ConvertExpression(leftSide, i, True)
                     rightConverted = ConvertExpression(rightSide, i)
                     If IsIntegerVar(leftSide) Then rightConverted = "Math.round( " + rightConverted + " )"
                     js = RemoveSuffix(leftConverted) + " = " + rightConverted + ";"
@@ -2908,7 +2908,7 @@ Function FindTypeId (typeName As String)
     FindTypeId = id
 End Function
 
-Function ConvertExpression$ (ex As String, lineNumber As Integer)
+Function ConvertExpression$ (ex As String, lineNumber As Integer, nofunc As Integer)
     Dim c As String
     Dim js As String: js = ""
     Dim word As String: word = ""
@@ -2987,7 +2987,7 @@ Function ConvertExpression$ (ex As String, lineNumber As Integer)
                     If Not memberRef AndAlso FindVariable(word, bvar, False) Then
                         js = js + " " + bvar.jsname
                     Else
-                        If FindMethod(word, m, "FUNCTION", True) Then
+                        If nofunc <> True AndAlso FindMethod(word, m, "FUNCTION", True) Then
                             If m.name <> currentMethod Then
                                 js = js + CallMethod$(m) + "()"
                             Else
@@ -3073,7 +3073,7 @@ Function ConvertExpression$ (ex As String, lineNumber As Integer)
                         ' This is the case where a dimension is specified in order to retrieve or set a value in the array
                         js = js + fneg + "QB.arrayValue(" + bvar.jsname + ", [" + ConvertExpression(ex2, lineNumber) + "]).value"
                     End If
-                ElseIf FindMethod(word, m, "FUNCTION", True) Then
+                ElseIf nofunc <> True AndAlso FindMethod(word, m, "FUNCTION", True) Then
                     js = js + fneg + "(" + CallMethod(m) + "(" + ConvertMethodParams(ex2, lineNumber) + "))"
                 Else
                     varname = String.Trim(word)

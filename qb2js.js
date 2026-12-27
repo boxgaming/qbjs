@@ -1649,7 +1649,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                }
             } 
             var fvar = '';  /* STRING */ 
-            fvar = (await func_ConvertExpression( (await func_Join( parts ,    2,    eqIdx -  1,   " ")) ,    i));
+            fvar = (await func_ConvertExpression( (await func_Join( parts ,    2,    eqIdx -  1,   " ")) ,    i,    True));
             var sval = '';  /* STRING */ 
             sval = (await func_ConvertExpression( (await func_Join( parts ,    eqIdx +  1,    toIdx -  1,   " ")) ,    i));
             var uval = '';  /* STRING */ 
@@ -2088,7 +2088,7 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
                var leftSide = '';  /* STRING */ var rightSide = '';  /* STRING */ var leftConverted = '';  /* STRING */ var rightConverted = '';  /* STRING */ 
                leftSide = (await String.func_Trim( (await func_Join( parts ,    asnVarIndex,    assignment -  1,   " "))));
                rightSide = (await String.func_Trim( (await func_Join( parts ,    assignment +  1,    - 1,   " "))));
-               leftConverted = (await func_ConvertExpression(  leftSide,    i));
+               leftConverted = (await func_ConvertExpression(  leftSide,    i,    True));
                rightConverted = (await func_ConvertExpression(  rightSide,    i));
                if ((await func_IsIntegerVar(  leftSide)) ) {
                   rightConverted = "Math.round( "  +  rightConverted + " )";
@@ -3776,8 +3776,8 @@ var FindTypeId = null;
    FindTypeId =  id;
 return FindTypeId;
 }
-async function func_ConvertExpression(ex/*STRING*/,lineNumber/*INTEGER*/) {
-if (QB.halted()) { return; }; lineNumber = Math.round(lineNumber); 
+async function func_ConvertExpression(ex/*STRING*/,lineNumber/*INTEGER*/,nofunc/*INTEGER*/) {
+if (QB.halted()) { return; }; lineNumber = Math.round(lineNumber); nofunc = Math.round(nofunc); 
 var ConvertExpression = null;
 /* implicit variables: */ 
    var c = '';  /* STRING */ 
@@ -3857,7 +3857,7 @@ var ConvertExpression = null;
                if (~ memberRef && (await func_FindVariable(  word,    bvar,    False)) ) {
                   js =  js + " "  +  bvar.jsname;
                } else {
-                  if ((await func_FindMethod(  word,    m,   "FUNCTION" ,    True)) ) {
+                  if ( nofunc !=   True && (await func_FindMethod(  word,    m,   "FUNCTION" ,    True)) ) {
                      if ( m.name !=   currentMethod) {
                         js =  js + (await func_CallMethod(  m))  + "()";
                      } else {
@@ -3937,7 +3937,7 @@ var ConvertExpression = null;
                } else {
                   js =  js +  fneg + "QB.arrayValue("  +  bvar.jsname + ", ["  + (await func_ConvertExpression(  ex2,    lineNumber))  + "]).value";
                }
-            } else if ((await func_FindMethod(  word,    m,   "FUNCTION" ,    True)) ) {
+            } else if ( nofunc !=   True && (await func_FindMethod(  word,    m,   "FUNCTION" ,    True)) ) {
                js =  js +  fneg + "("  + (await func_CallMethod(  m))  + "("  + (await func_ConvertMethodParams(  ex2,    lineNumber))  + "))";
             } else {
                varname = (await String.func_Trim(  word));
