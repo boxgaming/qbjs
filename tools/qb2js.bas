@@ -3757,17 +3757,15 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
     End If
 
     ' Step 4: Determine whether this line contains a single line if/then or if/then/else statement
-    Dim As Integer ifIdx, thenIdx, elseIdx, gotoIdx
+    Dim As Integer ifIdx, nextIfIdx, thenIdx, elseIdx, gotoIdx
     For i = 1 To wcount
         word = UCase$(words(i))
-        If word = "IF" Then
+        If word = "IF" AndAlso ifIdx = 0 Then
             ifIdx = i
         ElseIf word = "GOTO" AndAlso gotoIdx = 0 Then
             gotoIdx = i
-        ElseIf word = "THEN" Then
+        ElseIf (word = "THEN" OrElse word = "THEN:") AndAlso thenIdx = 0 Then
             thenIdx = i
-        ElseIf word = "ELSE" Then
-            elseIdx = i
         End If
     Next i
 
@@ -3779,10 +3777,12 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
         ' Unless it is an END IF
         If UCase$(words(ifIdx - 1)) <> "END" Then
             AddSubLines lineIndex, Join(words(), 1, ifIdx - 1, " ")
+        Else
+            AddLine lineIndex, fline
             Exit Sub
         End If
     End If
-
+    
     ' See if the "IF [condition] GOTO [line number or label]" syntax is used
     If ifIdx > 0 AndAlso thenIdx = 0 AndAlso gotoIdx > 0 AndAlso gotoIdx < wcount AndAlso (elseIdx = 0 OrElse gotoIdx < elseIdx) Then
         ' insert the "silent Then"
@@ -3791,26 +3791,76 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
         thenIdx = gotoIdx
     End If
 
-    If thenIdx > 0 And thenIdx < wcount Then
-        If wcount = thenIdx + 1 AndAlso Sys.Call(Number.isInteger, , +words(thenIdx + 1)) Then
-            words(thenIdx+1) = "GOTO " + words(thenIdx + 1)
-        End If
-        AddLine lineIndex, Join(words(), ifIdx, thenIdx, " ")
-        If elseIdx > 0 Then
-            AddSubLines lineIndex, Join(words(), thenIdx + 1, elseIdx - 1, " ")
-            AddLine lineIndex, "Else"
-            AddSubLines lineIndex, Join(words(), elseIdx + 1, -1, " ")
-        Else
-            AddSubLines lineIndex, Join(words(), thenIdx + 1, -1, " ")
-        End If
-        AddLine lineIndex, "End If"
-
+    If thenIdx > 0 And thenIdx < UBound(words) Then
+    Dim lmap() As Integer
+        FindNestedIf ifIdx, words(), lineIndex, 0, 0, lmap
     Else
         AddSubLines lineIndex, fline
     End If
 
     If quoteDepth <> 0 Then AddError UBound(lines), "Unterminated string constant"
 End Function
+
+Sub FindNestedIf (sidx As Integer, words() As String, lineIndex As Integer, elseDepth As Integer, depth As Integer, lmap() As Integer)
+    Dim As String word
+    Dim As Integer ifIdx, thenIdx, gotoIdx, i, elseIdx
+    For i = sidx To UBound(words)
+        word = UCase$(words(i))
+        If word = "IF" AndAlso ifIdx = 0 Then
+            ifIdx = i
+        ElseIf word = "GOTO" AndAlso gotoIdx = 0 Then
+            gotoIdx = i
+        ElseIf (word = "THEN" OrElse word = "THEN:") AndAlso thenIdx = 0 Then
+            thenIdx = i
+        ElseIf (word = "ELSE" OrElse word = "ELSE:") AndAlso elseIdx = 0 Then
+            elseIdx = i
+        End If
+    Next i
+    
+    ' Add any sublines found before the IF or ELSE statement
+    Dim elseBlock As Integer
+    If depth > 0 AndAlso elseIdx <> 0 AndAlso (ifIdx = 0 OrElse elseIdx < ifIdx) Then
+        elseBlock = -1    
+        ' We found an ELSE statement before any IFs
+        AddSublines lineIndex, Join(words(), sidx, elseIdx-1, " ")
+        If elseDepth Then 
+            AddLine lineIndex, "End If"
+            elseDepth = elseDepth - 1
+            depth = depth - 1
+            lmap(depth) = -1
+        End If
+        elseDepth = elseDepth + 1
+        AddLine lineIndex, "Else"
+        FindNestedIf elseIdx + 1, words(), lineIndex, elseDepth, depth, lmap
+    Else
+        AddSublines lineIndex, Join(words(), sidx, ifIdx-1, " ")
+    End If
+    
+    If Not elseBlock Then
+    
+        ' See if the "IF [condition] GOTO [line number or label]" syntax is used
+        If ifIdx > 0 AndAlso thenIdx = 0 AndAlso gotoIdx > 0 AndAlso gotoIdx < UBound(words) AndAlso (elseIdx = 0 OrElse gotoIdx < elseIdx) Then
+            ' insert the "silent Then"
+            words(gotoIdx) = "THEN"
+            words(gotoIdx + 1) = "GOTO " + words(gotoIdx + 1)
+            thenIdx = gotoIdx
+        End If
+        
+        If thenIdx > 0 And thenIdx < UBound(words) Then
+            If UBound(words) > thenIdx AndAlso Sys.Call(Number.isInteger, , +words(thenIdx + 1)) Then
+                words(thenIdx+1) = "GOTO " + words(thenIdx + 1)
+            End If
+            AddLine lineIndex, Join(words(), ifIdx, thenIdx - 1, " ") + " Then"
+            FindNestedIf thenIdx+1, words, -1, 0, depth + 1, lmap
+            If lmap(depth) Then
+               lmap(depth) = undefined
+            Else
+                AddLine lineIndex, "End If"
+            End If
+        End If
+    
+    End If 
+End Sub
 
 Sub AddSubLines (lineIndex As Integer, fline As String)
     Dim quoteDepth As Integer
