@@ -61,6 +61,90 @@ Dim lang As DotType
 lang.x = 2
 UT.AssertEquals lang.x, 2
 
+' $If / $ElseIf / $Else metacommands
+Dim meta As String
+meta = ""
+$If WIN Then
+    meta = meta + "win"
+$Else
+    meta = meta + "web"
+$End If
+UT.AssertEquals meta, "web"
+
+meta = ""
+$If JAVASCRIPT Then
+    meta += "js";
+$Else
+    meta = meta + "basic"
+$End If
+UT.AssertEquals meta, "js"
+
+meta = ""
+$If JAVASCRIPT Then
+    meta += "js";
+$ElseIf WEB Then
+    meta = meta + "web"
+$ElseIf JAVASCRIPT Then
+    meta += "js2";
+$EndIf
+UT.AssertEquals meta, "js"
+
+meta = ""
+$If WIN Then
+    meta = meta + "win"
+$ElseIf WEB Then
+    meta = meta + "web"
+$Else
+    meta = meta + "else"
+$End If
+UT.AssertEquals meta, "web"
+
+meta = ""
+$If WIN Then
+    meta = meta + "win"
+$ElseIf JAVASCRIPT Then
+    meta += "js";
+$Else
+    meta = meta + "else"
+$End If
+UT.AssertEquals meta, "js"
+
+meta = ""
+$If WEB Then
+    meta = meta + "web"
+$ElseIf JAVASCRIPT Then
+    meta += "js";
+$Else
+    meta = meta + "else"
+$EndIf
+UT.AssertEquals meta, "web"
+
+meta = "none"
+$If WIN Then
+    meta = "win"
+$ElseIf MAC Then
+    meta = "mac"
+$End If
+UT.AssertEquals meta, "none"
+
+meta = ""
+$If WIN Then
+    $If WEB Then
+        meta = meta + "a"
+    $Else
+        meta = meta + "b"
+    $End If
+    meta = meta + "c"
+$Else
+    $If WIN Then
+        meta = meta + "d"
+    $Else
+        meta = meta + "e"
+    $End If
+    meta = meta + "f"
+$End If
+UT.AssertEquals meta, "ef"
+
 Console.Echo "QB Language - tests completed with no errors* in " + (Sys.TimeInMillis - ts) + " millisecond(s)"
 
 Function DotParam (dot.v)

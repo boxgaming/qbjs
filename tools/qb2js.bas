@@ -459,6 +459,11 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
     Dim typeMode As Integer: typeMode = False
     Dim jsMode As Integer: jsMode = False
     Dim ignoreMode As Integer: ignoreMode = False
+    ' $If block tracking, indexed by nesting depth
+    Dim ifDepth As Integer: ifDepth = 0
+    Dim ifOuter(100) As Integer ' ignoreMode of the enclosing block
+    Dim ifDone(100) As Integer '  no further branches of this block can be used
+    ifDone(0) = True
     Dim As Integer i, j
     Dim indent As Integer
     Dim tempIndent As Integer
@@ -535,27 +540,57 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
         sfix = FixCondition(first, parts(), 1, "")
         If sfix <> "" Then first = sfix
 
+        Dim indentstr As String
+        indentstr = Space$((totalIndent + tempIndent) * 3)
+
+        ' Any other branch or the end of the $If block ends the native code
+        If jsMode = True And (Left$(first, 4) = "$END" Or first = "$ELSE" Or first = "$ELSEIF") Then
+            jsMode = False
+            AddJSLine 0, indentstr + "//-------- END JS native code block --------"
+            If gotoMode Then AddJSLine 0, indentstr + "});"
+        End If
+
         If jsMode = True Then
-            Dim indentstr As String
-            indentstr = Space$((totalIndent + tempIndent) * 3)
-            If Left$(first, 4) = "$END" Then
-                If jsMode Then
-                    jsMode = False
-                    AddJSLine 0, indentstr + "//-------- END JS native code block --------"
-                    If gotoMode Then AddJSLine 0, indentstr + "});"
-                End If
+            AddJSLine i, indentstr + lines(i).text
+
+        ElseIf Left$(first, 4) = "$END" Then
+            ignoreMode = ifOuter(ifDepth)
+            If ifDepth > 0 Then ifDepth = ifDepth - 1
+
+        ElseIf first = "$IF" Or first = "$ELSE" Or first = "$ELSEIF" Then
+            If first = "$IF" Then
+                ifDepth = ifDepth + 1
+                ifOuter(ifDepth) = ignoreMode
+                ifDone(ifDepth) = ignoreMode
+            End If
+
+            If ifDone(ifDepth) Then
+                ignoreMode = True
             Else
-                AddJSLine i, indentstr + lines(i).text
+                Dim flag As String
+                flag = "WEB" ' $Else is always true
+                If first <> "$ELSE" And UBound(parts) > 1 Then flag = UCase$(parts(2))
+
+                If flag = "JAVASCRIPT" Then
+                    jsMode = True
+                    If gotoMode Then
+                        AddJSLine 1, indentstr + "__qbjs_funcs.push(async function() {"
+                        AddJSLine 1, indentstr + "//-------- BEGIN JS native code block --------"
+                    Else
+                        AddJSLine i, indentstr + "//-------- BEGIN JS native code block --------"
+                    End If
+                End If
+
+                If flag = "WEB" Or flag = "JAVASCRIPT" Then
+                    ignoreMode = False
+                    ifDone(ifDepth) = True
+                Else
+                    ignoreMode = True
+                End If
             End If
 
         ElseIf ignoreMode = True Then
-            If Left$(first, 4) = "$END" Then ignoreMode = False
-
-        ElseIf Left$(first, 4) = "$END" Then
-            ' shrug
-
-        ElseIf first = "$ELSE" Or first = "$ELSEIF" Then
-            ignoreMode = True
+            ' skip lines in unused $If branches
 
         ElseIf typeMode = True Then
             If first = "END" Then
@@ -963,23 +998,6 @@ Sub ConvertLines (firstLine As Integer, lastLine As Integer, functionName As Str
 
             ElseIf first = "$NOPREFIX" Then
                 ' nothing to do here, keywords prefixes are optional
-
-            ElseIf first = "$IF" Then
-                If UBound(parts) > 1 Then
-                    If UCase$(parts(2)) = "JAVASCRIPT" Then
-                        jsMode = True
-                        If gotoMode Then
-                            Dim indentstr As String
-                            indentstr = Space$((totalIndent + tempIndent) * 3)
-                            AddJSLine 1, indentstr + "__qbjs_funcs.push(async function() {"
-                            AddJSLine 1, indentstr + "//-------- BEGIN JS native code block --------"
-                        Else
-                            js = "//-------- BEGIN JS native code block --------"
-                        End If
-                    ElseIf UCase$(parts(2)) <> "WEB" Then
-                        ignoreMode = True
-                    End If
-                End If
 
             ElseIf first = "DO" Then
                 cindex = cindex + 1
@@ -3672,6 +3690,7 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
     wcount = SLSplit(fline, words(), False)
 
     ' Step 2: Determine whether native js is being included
+    ' (any branches after the native js are never used, so they are left as is up to the $End If)
     If Left$(UCase$(words(1)), 4) = "$END" Then
         If rawJS Then rawJS = Not rawJS
         AddLine lineIndex, fline
@@ -3682,7 +3701,7 @@ Function ReadLine (lineIndex As Integer, fline As String, rawJS As Integer)
         AddLine lineIndex, fline
         Exit Function
     End If
-    If UCase$(words(1)) = "$IF" And wcount > 1 Then
+    If (UCase$(words(1)) = "$IF" Or UCase$(words(1)) = "$ELSEIF") And wcount > 1 Then
         If UCase$(words(2)) = "JAVASCRIPT" Then
             rawJS = True
             AddLine lineIndex, fline
@@ -3827,7 +3846,7 @@ Sub FindMethods
         Dim word As String: word = UCase$(parts(1))
 
 
-        If word = "$IF" And pcount > 1 Then
+        If (word = "$IF" Or word = "$ELSEIF") And pcount > 1 Then
             If UCase$(parts(2)) = "JAVASCRIPT" Then rawJS = True
         End If
         If Left$(word, 4) = "$END" And rawJS Then rawJS = False

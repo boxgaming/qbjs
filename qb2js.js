@@ -1333,6 +1333,11 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
    jsMode = Math.round(  False );
    var ignoreMode = 0;  /* INTEGER */ 
    ignoreMode = Math.round(  False );
+   var ifDepth = 0;  /* INTEGER */ 
+   ifDepth = Math.round(  0 );
+   var ifOuter = QB.initArray([{l:0,u: 100}], 0);  /* INTEGER */ 
+   var ifDone = QB.initArray([{l:0,u: 100}], 0);  /* INTEGER */ 
+   QB.arrayValue(ifDone, [ 0]).value = Math.round(  True );
    var i = 0;  /* INTEGER */ var j = 0;  /* INTEGER */ 
    var indent = 0;  /* INTEGER */ 
    var tempIndent = 0;  /* INTEGER */ 
@@ -1401,27 +1406,53 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
       if ( sfix !=  "" ) {
          first =  sfix;
       }
+      var indentstr = '';  /* STRING */ 
+      indentstr = (QB.func_Space( ( totalIndent +  tempIndent)  *  3));
+      if ( jsMode ==   True & ((QB.func_Left(  first,    4))  ==  "$END"  |  first ==  "$ELSE"  |  first ==  "$ELSEIF") ) {
+         jsMode = Math.round(  False );
+         await sub_AddJSLine(  0,    indentstr + "//-------- END JS native code block --------");
+         if ( gotoMode) {
+            await sub_AddJSLine(  0,    indentstr + "});");
+         }
+      }
       if ( jsMode ==   True) {
-         var indentstr = '';  /* STRING */ 
-         indentstr = (QB.func_Space( ( totalIndent +  tempIndent)  *  3));
-         if ((QB.func_Left(  first,    4))  ==  "$END" ) {
-            if ( jsMode) {
-               jsMode = Math.round(  False );
-               await sub_AddJSLine(  0,    indentstr + "//-------- END JS native code block --------");
+         await sub_AddJSLine(  i,    indentstr + QB.arrayValue(lines, [ i]).value .text);
+      } else if ((QB.func_Left(  first,    4))  ==  "$END" ) {
+         ignoreMode = Math.round( QB.arrayValue(ifOuter, [ ifDepth]).value );
+         if ( ifDepth > 0) {
+            ifDepth = Math.round(  ifDepth -  1 );
+         }
+      } else if ( first ==  "$IF"  |  first ==  "$ELSE"  |  first ==  "$ELSEIF" ) {
+         if ( first ==  "$IF" ) {
+            ifDepth = Math.round(  ifDepth +  1 );
+            QB.arrayValue(ifOuter, [ ifDepth]).value = Math.round(  ignoreMode );
+            QB.arrayValue(ifDone, [ ifDepth]).value = Math.round(  ignoreMode );
+         }
+         if (QB.arrayValue(ifDone, [ ifDepth]).value ) {
+            ignoreMode = Math.round(  True );
+         } else {
+            var flag = '';  /* STRING */ 
+            flag = "WEB";
+            if ( first !=  "$ELSE"  & (QB.func_UBound(  parts))  > 1) {
+               flag = (QB.func_UCase( QB.arrayValue(parts, [ 2]).value));
+            }
+            if ( flag ==  "JAVASCRIPT" ) {
+               jsMode = Math.round(  True );
                if ( gotoMode) {
-                  await sub_AddJSLine(  0,    indentstr + "});");
+                  await sub_AddJSLine(  1,    indentstr + "__qbjs_funcs.push(async function() {");
+                  await sub_AddJSLine(  1,    indentstr + "//-------- BEGIN JS native code block --------");
+               } else {
+                  await sub_AddJSLine(  i,    indentstr + "//-------- BEGIN JS native code block --------");
                }
             }
-         } else {
-            await sub_AddJSLine(  i,    indentstr + QB.arrayValue(lines, [ i]).value .text);
+            if ( flag ==  "WEB"  |  flag ==  "JAVASCRIPT" ) {
+               ignoreMode = Math.round(  False );
+               QB.arrayValue(ifDone, [ ifDepth]).value = Math.round(  True );
+            } else {
+               ignoreMode = Math.round(  True );
+            }
          }
       } else if ( ignoreMode ==   True) {
-         if ((QB.func_Left(  first,    4))  ==  "$END" ) {
-            ignoreMode = Math.round(  False );
-         }
-      } else if ((QB.func_Left(  first,    4))  ==  "$END" ) {
-      } else if ( first ==  "$ELSE"  |  first ==  "$ELSEIF" ) {
-         ignoreMode = Math.round(  True );
       } else if ( typeMode ==   True) {
          if ( first ==  "END" ) {
             var second = '';  /* STRING */ 
@@ -1817,22 +1848,6 @@ if (QB.halted()) { return; }; firstLine = Math.round(firstLine); lastLine = Math
          } else if ( first ==  "SYSTEM" ) {
             js = "QB.halt(); return;";
          } else if ( first ==  "$NOPREFIX" ) {
-         } else if ( first ==  "$IF" ) {
-            if ((QB.func_UBound(  parts))  > 1) {
-               if ((QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  ==  "JAVASCRIPT" ) {
-                  jsMode = Math.round(  True );
-                  if ( gotoMode) {
-                     var indentstr = '';  /* STRING */ 
-                     indentstr = (QB.func_Space( ( totalIndent +  tempIndent)  *  3));
-                     await sub_AddJSLine(  1,    indentstr + "__qbjs_funcs.push(async function() {");
-                     await sub_AddJSLine(  1,    indentstr + "//-------- BEGIN JS native code block --------");
-                  } else {
-                     js = "//-------- BEGIN JS native code block --------";
-                  }
-               } else if ((QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  !=  "WEB" ) {
-                  ignoreMode = Math.round(  True );
-               }
-            }
          } else if ( first ==  "DO" ) {
             cindex = Math.round(  cindex +  1 );
             QB.arrayValue(containers, [ cindex]).value .label = await func_GenJSLabel();
@@ -4531,7 +4546,7 @@ var ReadLine = null;
       await sub_AddLine(  lineIndex,    fline);
       return ReadLine;
    }
-   if ((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "$IF"  &  wcount > 1) {
+   if (((QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "$IF"  | (QB.func_UCase( QB.arrayValue(words, [ 1]).value))  ==  "$ELSEIF")  &  wcount > 1) {
       if ((QB.func_UCase( QB.arrayValue(words, [ 2]).value))  ==  "JAVASCRIPT" ) {
          rawJS = Math.round(  True );
          await sub_AddLine(  lineIndex,    fline);
@@ -4663,7 +4678,7 @@ if (QB.halted()) { return; };
       pcount = Math.round( (await func_Split( QB.arrayValue(lines, [ i]).value .text,   " " ,   parts)) );
       var word = '';  /* STRING */ 
       word = (QB.func_UCase( QB.arrayValue(parts, [ 1]).value));
-      if ( word ==  "$IF"  &  pcount > 1) {
+      if (( word ==  "$IF"  |  word ==  "$ELSEIF")  &  pcount > 1) {
          if ((QB.func_UCase( QB.arrayValue(parts, [ 2]).value))  ==  "JAVASCRIPT" ) {
             rawJS = Math.round(  True );
          }
